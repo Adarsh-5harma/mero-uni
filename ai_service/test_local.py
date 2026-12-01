@@ -11,7 +11,7 @@ client = OpenAI(
     api_key="ollama" 
 )
 
-MODEL = "qwen3.5:4b"
+MODEL = "qwen2.5-coder:3b"
 
 sample_text = """
 Course: CSIT 5th Semester

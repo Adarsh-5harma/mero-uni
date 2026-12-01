@@ -25,7 +25,7 @@ print("Sending to Local Ollama (Please wait 5-10 seconds)...")
 
 try:
     response = ollama.chat(
-        model='qwen3.5:4b',
+        model='qwen2.5-coder:3b',
         messages=[
             {
                 'role': 'user', 

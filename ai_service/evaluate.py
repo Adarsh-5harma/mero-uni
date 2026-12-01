@@ -24,7 +24,7 @@ def run_evaluation(runs=5):
         try:
             # WE ARE ADDING think=False HERE
             response = ollama.chat(
-                model='qwen3.5:4b',
+                model='qwen2.5-coder:3b',
                 messages=[
                     {'role': 'system', 'content': 'You are a JSON extraction bot. Output ONLY valid JSON.'},
                     {'role': 'user', 'content': f'Extract metadata from this text: {text}'}

@@ -15,7 +15,7 @@ print("Sending edge case to Local Ollama...")
 
 try:
     response = ollama.chat(
-        model='qwen3.5:4b',
+        model='qwen2.5-coder:3b',
         messages=[
             {'role': 'system', 'content': 'You are a JSON extraction bot. Output ONLY valid JSON.'},
             {'role': 'user', 'content': f'Extract metadata from this text: {text}'}

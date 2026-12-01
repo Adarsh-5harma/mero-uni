@@ -44,7 +44,7 @@ async def extract_metadata(file: UploadFile = File(...)):
 
         # 4. Send to Local Ollama
         response = ollama.chat(
-            model='qwen3.5:4b',
+            model='qwen2.5-coder:3b',
             messages=[
                 {
                     'role': 'user', 
@@ -80,50 +80,52 @@ async def extract_metadata(file: UploadFile = File(...)):
 
 @app.post("/search")
 async def search_documents(request: SearchQuery):
-    """
-    Receives a student's search query, finds the best chunks in ChromaDB, 
-    and returns them.
-    """
     print(f"🔍 Searching for: {request.query}")
     
     try:
+        # 1. Get the top 3 chunks from ChromaDB
         results = search_vector_store(request.query, n_results=3)
         
-        # Format the response so it's easy for Django to read
+        # Extract the text from the results
+        context_text = "\n\n".join(results['documents'][0])
+        
+        # 2. Ask Ollama to generate an answer based ONLY on the context
+        print("🤖 Generating answer with Qwen...")
+        prompt = f"""
+        You are a helpful university AI assistant for MeroUni. 
+        Answer the student's question using ONLY the context provided below. 
+        If the answer is not in the context, say "I could not find the answer in the provided documents."
+        Keep the answer concise and clear.
+        
+        Context:
+        {context_text}
+        
+        Student Question: {request.query}
+        """
+        
+        response = ollama.chat(
+            model='qwen2.5-coder:3b',
+            messages=[{'role': 'user', 'content': prompt}],
+            options={'temperature': 0.2}, # Slight creativity for natural language
+            think=False # Keep it fast
+        )
+        
+        ai_answer = response['message']['content']
+        
+        # 3. Format the response for Django
         formatted_results = []
         for i in range(len(results['documents'][0])):
             formatted_results.append({
                 "text": results['documents'][0][i],
                 "page": results['metadatas'][0][i]['page'],
                 "resource_id": results['metadatas'][0][i]['resource_id'],
-                "distance": results['distances'][0][i] # Lower is better
             })
             
-        return {"results": formatted_results}
+        return {
+            "answer": ai_answer,
+            "results": formatted_results
+        }
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-from pydantic import BaseModel
-
-class IngestRequest(BaseModel):
-    file_path: str
-    resource_id: int
-
-@app.post("/ingest")
-async def ingest_document(request: IngestRequest):
-    """
-    Receives a file path and resource_id, and adds it to ChromaDB.
-    """
-    print(f"📥 Received ingest request for Resource ID: {request.resource_id}")
-    
-    try:
-        # We import the function we wrote earlier
-        from vector_store import ingest_pdf_to_vector_store
-        
-        ingest_pdf_to_vector_store(request.file_path, request.resource_id)
-        return {"status": "success", "message": "Document ingested to vector store"}
-        
-    except Exception as e:
+        print(f"❌ Error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
