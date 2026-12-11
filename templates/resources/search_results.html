@@ -36,6 +36,13 @@
             </div>
         </div>
     </div>
+
+    {% if rate_limited %}
+    <div class="alert alert-warning" role="alert">
+        <i class="bi bi-hourglass-split me-1"></i>
+        You're searching too quickly. Please wait a few minutes and try again.
+    </div>
+    {% endif %}
     
     <!-- Results -->
     {% if page_obj %}
@@ -112,6 +119,7 @@
     {% endif %}
     
     {% else %}
+    {% if not rate_limited %}
     <div class="text-center py-5">
         <i class="bi bi-search display-1 text-muted mb-3"></i>
         <h3 class="text-muted">No results found</h3>
@@ -122,6 +130,7 @@
         <p class="text-muted">Enter a search term to find resources.</p>
         {% endif %}
     </div>
+    {% endif %}
     {% endif %}
 </div>
 {% endblock %}

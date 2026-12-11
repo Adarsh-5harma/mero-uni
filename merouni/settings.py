@@ -4,6 +4,7 @@ Django settings for merouni project.
 
 from pathlib import Path
 import os
+import sys
 from environ import Env
 
 # Initialize environment variables
@@ -15,6 +16,9 @@ Env.read_env()  # Reads .env file if exists
 
 # Build paths
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# True while running `manage.py test` - signals skip external AI calls.
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 
 # SECURITY
 SECRET_KEY = env('SECRET_KEY')
@@ -40,14 +44,23 @@ INSTALLED_APPS = [
     # Your apps
     'accounts',
     'resources',
-    'ai_learning',
 ]
 
 GEMINI_API_KEY = env('GEMINI_API_KEY', default='')
 GEMINI_MODEL = env('GEMINI_MODEL', default='gemini-2.5-flash')
 AI_MAX_SOURCE_CHARS = env.int('AI_MAX_SOURCE_CHARS', default=100000)
 
+# Base URL of the FastAPI AI service (ai_service/). Override in .env if the
+# service runs on another host/port.
+AI_SERVICE_URL = env('AI_SERVICE_URL', default='http://127.0.0.1:8002').rstrip('/')
+
 AUTH_USER_MODEL = 'accounts.User'  # Custom user model
+
+# Google sign-in (OAuth 2.0 / OpenID Connect). Leave empty to hide the button.
+GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
+GOOGLE_CLIENT_SECRET = env('GOOGLE_CLIENT_SECRET', default='')
+# Optional override; by default the callback URL is built from the request.
+GOOGLE_OAUTH_REDIRECT_URI = env('GOOGLE_OAUTH_REDIRECT_URI', default='')
 
 
 MIDDLEWARE = [
@@ -73,6 +86,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'resources.context_processors.institutes',
             ],
         },
     },

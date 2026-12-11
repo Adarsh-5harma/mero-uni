@@ -21,6 +21,7 @@ db.mysqlclient
 *.pyc
 *.sqlite3
 *.log
+*.dump
 .vscode/
 chroma_db/
 

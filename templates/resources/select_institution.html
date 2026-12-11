@@ -1,0 +1,39 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Select Institution - {{ resource_type.name }} - MeroUni{% endblock %}
+
+{% block content %}
+<div class="container mt-4 mb-5">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ resource_type.name }}</li>
+        </ol>
+    </nav>
+
+    <div class="text-center mb-5">
+        <h1 class="fw-bold mb-2">{{ resource_type.name }}</h1>
+        <p class="text-muted mb-0">Select your institute (faculty) to browse {{ resource_type.name|lower }}.</p>
+    </div>
+
+    <div class="row g-4">
+        {% for institute in institutes %}
+        <div class="col-lg-4 col-md-6">
+            <a href="{% url 'resources_by_type' resource_type.slug %}?institution={{ institute.code }}"
+               class="text-decoration-none">
+                <div class="semester-card h-100">
+                    <div class="semester-number"><i class="bi {{ institute.icon }}"></i></div>
+                    <h5 class="fw-bold mb-2">{{ institute.label }}</h5>
+                    <p class="text-muted mb-3">
+                        {{ institute.resource_count }} {{ resource_type.name|lower }}{{ institute.resource_count|pluralize }}
+                    </p>
+                    <div class="d-flex justify-content-center">
+                        <span class="badge bg-primary">Browse {{ resource_type.name }}</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

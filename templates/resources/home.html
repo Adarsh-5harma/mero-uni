@@ -11,18 +11,23 @@
     <div class="container">
         <div class="row align-items-center hero-content">
             <div class="col-lg-6 hero-text">
-                <h1 class="display-4 fw-bold mb-4">Excel in Computer Science and AI with Confidence</h1>
-                <p class="lead mb-4">Comprehensive notes, question banks, and lab resources tailored for every semester of your CS&AI journey at LTU.</p>
-                
-                <!-- Search Form -->
-                <form class="search-form" method="GET" action="{% url 'search_resources' %}">
+                <h1 class="display-4 fw-bold mb-4">Learn Smarter with AI by Your Side</h1>
+                <p class="lead mb-4">Ask anything about your CS&amp;AI courses and get grounded answers with citations from your own notes, question banks and lab files.</p>
+
+                <!-- Ask AI Form -->
+                <form class="search-form" method="GET" action="{% url 'chat' %}">
                     <div class="input-group">
-                        <input type="text" class="form-control search-input" name="q" placeholder="Search for notes, questions, solutions..." aria-label="Search">
+                        <input type="text" class="form-control search-input" name="q" placeholder="Ask AI anything about your courses..." aria-label="Ask AI">
                         <button class="btn btn-light search-btn" type="submit">
-                            <i class="bi bi-search me-2"></i>Search
+                            <i class="bi bi-stars me-2"></i>Ask AI
                         </button>
                     </div>
                 </form>
+                <p class="small mb-0">
+                    <a class="link-light text-decoration-none" href="{% url 'search_resources' %}">
+                        <i class="bi bi-search me-1"></i>Or search the resource library
+                    </a>
+                </p>
             </div>
             <div class="col-lg-6">
                 <div class="hero-image-container text-center">
@@ -33,25 +38,25 @@
     </div>
 </section>
 
-<!-- Semester Cards -->
+<!-- Institute (Faculty) Cards -->
 <section class="container">
     <div class="row mb-5">
         <div class="col-12 text-center">
-            <h2 class="fw-bold mb-4">Semester wise CS and AI Resources</h2>
-            <p class="text-muted mb-5">Choose your semester to access complete study materials</p>
+            <h2 class="fw-bold mb-4">Browse by Institute</h2>
+            <p class="text-muted mb-5">Choose your faculty to explore its programs, semesters and study resources</p>
         </div>
     </div>
     
     <div class="row g-4">
-        {% for semester in semesters %}
-        <div class="col-lg-3 col-md-4 col-sm-6">
-            <a href="{% url 'semester_detail' semester.number %}" class="text-decoration-none">
-                <div class="semester-card">
-                    <div class="semester-number">{{ semester.number }}</div>
-                    <h5 class="fw-bold mb-2">{{ semester.name }}</h5>
-                    <p class="text-muted mb-3">{{ semester.subjects.count }} Subjects</p>
+        {% for institute in institute_cards %}
+        <div class="col-lg-4 col-md-6">
+            <a href="{% url 'institute_detail' institute.code %}" class="text-decoration-none">
+                <div class="semester-card h-100">
+                    <div class="semester-number"><i class="bi {{ institute.icon }}"></i></div>
+                    <h5 class="fw-bold mb-2">{{ institute.label }}</h5>
+                    <p class="text-muted mb-3">{{ institute.program_count }} program{{ institute.program_count|pluralize }}</p>
                     <div class="d-flex justify-content-center">
-                        <span class="badge bg-primary">{{ semester.subjects.count }} subjects available</span>
+                        <span class="badge bg-primary">Explore programs</span>
                     </div>
                 </div>
             </a>
@@ -60,77 +65,78 @@
     </div>
 </section>
 
-<!-- Features Section -->
+<!-- AI Learning Section -->
 <section class="container mt-5">
     <div class="row">
         <div class="col-12 text-center mb-5">
-            <h2 class="fw-bold">Why Choose MeroUni</h2>
-            <p class="text-muted">Everything you need for your CS and AI journey</p>
+            <h2 class="fw-bold">AI-Powered Learning</h2>
+            <p class="text-muted">A study companion that knows your syllabus - plus everything you need to master it</p>
         </div>
     </div>
-    
+
     <div class="row g-4">
         <div class="col-lg-4 col-md-6">
             <div class="card h-100 text-center p-4">
                 <div class="card-body">
-                    <i class="bi bi-file-earmark-text display-4 text-primary mb-3"></i>
-                    <h5 class="card-title">Complete Notes</h5>
-                    <p class="card-text">Access comprehensive notes for all subjects across all semesters, prepared by experts and students.</p>
+                    <i class="bi bi-robot display-4 text-primary mb-3"></i>
+                    <h5 class="card-title">AI Tutor</h5>
+                    <p class="card-text">Ask questions in plain English and get clear explanations drawn from your course materials.</p>
+                    <a href="{% url 'chat' %}" class="btn btn-sm btn-primary mt-2">
+                        <i class="bi bi-chat-dots me-1"></i>Start chatting
+                    </a>
                 </div>
             </div>
         </div>
-        
+
         <div class="col-lg-4 col-md-6">
             <div class="card h-100 text-center p-4">
                 <div class="card-body">
-                    <i class="bi bi-question-circle display-4 text-primary mb-3"></i>
-                    <h5 class="card-title">Question Banks</h5>
-                    <p class="card-text">Practice with extensive question banks and previous year papers to prepare for your exams effectively.</p>
+                    <i class="bi bi-patch-check display-4 text-primary mb-3"></i>
+                    <h5 class="card-title">Grounded Answers</h5>
+                    <p class="card-text">Every answer cites the resource it came from, and the AI says so when your materials don't cover something.</p>
                 </div>
             </div>
         </div>
-        
+
+        <div class="col-lg-4 col-md-6">
+            <div class="card h-100 text-center p-4">
+                <div class="card-body">
+                    <i class="bi bi-stars display-4 text-primary mb-3"></i>
+                    <h5 class="card-title">Smart Search</h5>
+                    <p class="card-text">Semantic search finds the right notes even when you don't remember the exact words.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 col-md-6">
+            <div class="card h-100 text-center p-4">
+                <div class="card-body">
+                    <i class="bi bi-file-earmark-text display-4 text-primary mb-3"></i>
+                    <h5 class="card-title">Notes &amp; Question Banks</h5>
+                    <p class="card-text">Comprehensive notes and previous-year questions for all subjects across all semesters.</p>
+                </div>
+            </div>
+        </div>
+
         <div class="col-lg-4 col-md-6">
             <div class="card h-100 text-center p-4">
                 <div class="card-body">
                     <i class="bi bi-code-slash display-4 text-primary mb-3"></i>
                     <h5 class="card-title">Lab Solutions</h5>
-                    <p class="card-text">Get complete lab solutions and practical implementations for programming and technical subjects.</p>
+                    <p class="card-text">Complete lab solutions and practical implementations for programming and technical subjects.</p>
                 </div>
             </div>
         </div>
-        
-        <div class="col-lg-4 col-md-6">
-            <div class="card h-100 text-center p-4">
-                <div class="card-body">
-                    <i class="bi bi-search display-4 text-primary mb-3"></i>
-                    <h5 class="card-title">Easy Search</h5>
-                    <p class="card-text">Quickly find the resources you need with our powerful search and filtering capabilities.</p>
-                </div>
-            </div>
-        </div>
-        
-        <div class="col-lg-4 col-md-6">
-            <div class="card h-100 text-center p-4">
-                <div class="card-body">
-                    <i class="bi bi-download display-4 text-primary mb-3"></i>
-                    <h5 class="card-title">Free Downloads</h5>
-                    <p class="card-text">Download all resources for free and access them offline whenever you need them.</p>
-                </div>
-            </div>
-        </div>
-        
+
         <div class="col-lg-4 col-md-6">
             <div class="card h-100 text-center p-4">
                 <div class="card-body">
                     <i class="bi bi-people display-4 text-primary mb-3"></i>
                     <h5 class="card-title">Community Driven</h5>
-                    <p class="card-text">Resources contributed by students and faculty members to help the entire CSAI community.</p>
+                    <p class="card-text">Free resources contributed by students and faculty to help the entire CSAI community.</p>
                 </div>
             </div>
         </div>
-
-        
     </div>
 </section>
 

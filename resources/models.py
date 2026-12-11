@@ -4,18 +4,63 @@ User = get_user_model()
 from django.urls import reverse
 from django.db.models import F
 
+from accounts.models import LTU_INSTITUTE_CHOICES
+
+
+class Program(models.Model):
+    """A degree program offered by an LTU institute (faculty)."""
+
+    class DegreeLevel(models.TextChoices):
+        BACHELOR = 'bachelor', 'Bachelor'
+        MASTER = 'master', 'Master'
+
+    name = models.CharField(max_length=150)
+    code = models.CharField(max_length=20, unique=True)
+    institute = models.CharField(
+        max_length=10,
+        choices=LTU_INSTITUTE_CHOICES,
+        help_text="LTU institute (faculty) offering this program",
+    )
+    degree_level = models.CharField(
+        max_length=10,
+        choices=DegreeLevel.choices,
+        default=DegreeLevel.BACHELOR,
+    )
+    total_semesters = models.PositiveSmallIntegerField(default=8)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['institute', 'name']
+
+    def __str__(self):
+        return f"{self.code} - {self.name}"
+
+    @property
+    def institute_name(self):
+        return dict(LTU_INSTITUTE_CHOICES).get(self.institute, self.institute)
+
+
 class Semester(models.Model):
-    number = models.IntegerField(unique=True,
-                                 choices=[(i, f"Semester {i}") for i in range(1, 9)]
-                                 )
+    program = models.ForeignKey(
+        Program,
+        on_delete=models.CASCADE,
+        related_name='semesters',
+    )
+    number = models.PositiveSmallIntegerField(
+        choices=[(i, f"Semester {i}") for i in range(1, 9)]
+    )
     name = models.CharField(max_length=50)
     description = models.TextField(blank=True)
     
     class Meta:
-        ordering = ['number']
+        ordering = ['program', 'number']
+        constraints = [
+            models.UniqueConstraint(fields=['program', 'number'], name='unique_semester_per_program')
+        ]
     
     def __str__(self):
-        return f"{self.name}"
+        return f"{self.program.code} - {self.name}" if self.program_id else self.name
 
 class Subject(models.Model):
     name = models.CharField(max_length=100)

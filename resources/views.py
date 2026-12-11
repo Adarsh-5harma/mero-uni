@@ -1,36 +1,116 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.core.paginator import Paginator
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 from django.conf import settings
+import json
 import os
 
-from .models import Semester, Subject, Resource, ResourceType
+from accounts.models import LTU_INSTITUTE_CHOICES
+from .models import Program, Semester, Subject, Resource, ResourceType
 from .models import Bookmark
 from .forms import ResourceSubmissionForm
+from .throttling import client_key, is_rate_limited
+
+INSTITUTE_ICONS = {
+    'ENG': 'bi-gear-wide-connected',
+    'IT': 'bi-cpu',
+    'AGRI': 'bi-flower1',
+    'FOREST': 'bi-tree',
+    'TOUR': 'bi-compass',
+}
+
+# Per-client limits for the endpoints that call the (expensive) AI service.
+RATE_LIMIT_WINDOW_SECONDS = 5 * 60
+SEARCH_RATE_LIMIT = 30
+CHAT_RATE_LIMIT = 20
 
 def visible_resources():
     return Resource.objects.filter(is_active=True, status=Resource.Status.APPROVED)
 
 def home(request):
-    """Home page view"""
-    semesters = Semester.objects.all().order_by('number')
+    """Home page view: browse institutes (faculties) first."""
+    programs = Program.objects.filter(is_active=True)
+    institute_cards = []
+    for code, label in LTU_INSTITUTE_CHOICES:
+        institute_programs = programs.filter(institute=code)
+        institute_cards.append({
+            'code': code,
+            'label': label,
+            'icon': INSTITUTE_ICONS.get(code, 'bi-mortarboard'),
+            'program_count': institute_programs.count(),
+            'semester_count': Semester.objects.filter(program__in=institute_programs).count(),
+        })
     recent_resources = visible_resources().order_by('-uploaded_at')[:6]
     resource_types = ResourceType.objects.all()
     context = {
-        'semesters': semesters,
+        'institute_cards': institute_cards,
         'recent_resources': recent_resources,
         'resource_types': resource_types,
     }
     return render(request, 'resources/home.html', context)
 
-def semester_detail(request, semester_number):
+def institute_detail(request, code):
+    """List the degree programs offered by one institute (faculty)."""
+    institute_name = dict(LTU_INSTITUTE_CHOICES).get(code)
+    if not institute_name:
+        raise Http404("Institute not found")
+
+    programs = (
+        Program.objects.filter(institute=code, is_active=True)
+        .annotate(
+            subject_count=Count('semesters__subjects', distinct=True),
+            resource_count=Count(
+                'semesters__subjects__resources',
+                filter=Q(
+                    semesters__subjects__resources__is_active=True,
+                    semesters__subjects__resources__status=Resource.Status.APPROVED,
+                ),
+                distinct=True,
+            ),
+        )
+        .order_by('name')
+    )
+    context = {
+        'institute_code': code,
+        'institute_name': institute_name,
+        'institute_icon': INSTITUTE_ICONS.get(code, 'bi-mortarboard'),
+        'programs': programs,
+    }
+    return render(request, 'resources/institute_detail.html', context)
+
+def program_detail(request, program_id):
+    """Semester ladder for one degree program."""
+    program = get_object_or_404(Program, pk=program_id, is_active=True)
+    semesters = (
+        program.semesters.annotate(
+            subject_count=Count('subjects', distinct=True),
+            resource_count=Count(
+                'subjects__resources',
+                filter=Q(
+                    subjects__resources__is_active=True,
+                    subjects__resources__status=Resource.Status.APPROVED,
+                ),
+                distinct=True,
+            ),
+        )
+        .order_by('number')
+    )
+    context = {
+        'program': program,
+        'semesters': semesters,
+    }
+    return render(request, 'resources/program_detail.html', context)
+
+def semester_detail(request, semester_id):
     """Semester detail page showing subjects"""
-    semester = get_object_or_404(Semester, number=semester_number)
-    subjects = semester.subjects.all().order_by('name')
-    
+    semester = get_object_or_404(Semester.objects.select_related('program'), pk=semester_id)
+    subjects = semester.subjects.annotate(resource_count=Count('resources')).order_by('name')
+
     context = {
         'semester': semester,
         'subjects': subjects,
@@ -91,11 +171,21 @@ def download_resource(request, pk):
     else:
         raise Http404("File not found")
 
-from .services import search_ai_service
+from .services import search_ai_service, ask_ai_service
 
 def search_resources(request):
     query = request.GET.get('q', '')
-    
+
+    if query and is_rate_limited(
+        client_key(request, 'search'), SEARCH_RATE_LIMIT, RATE_LIMIT_WINDOW_SECONDS
+    ):
+        return render(request, 'resources/search_results.html', {
+            'query': query,
+            'total_results': 0,
+            'page_obj': [],
+            'rate_limited': True,
+        }, status=429)
+
     if query:
         # 1. Get semantic results from FastAPI
         ai_results = search_ai_service(query)
@@ -139,7 +229,7 @@ def search_resources(request):
     return render(request, 'resources/search_results.html', context)
 
 def resources_by_type(request, type_slug):
-    """Show resources by type"""
+    """Browse resources by type, scoped to one institute (faculty)."""
     type_mapping = {
         'notes': 'Notes',
         'question-bank': 'Question Bank',
@@ -148,32 +238,66 @@ def resources_by_type(request, type_slug):
         'past-papers': 'Past Papers',
         'syllabus': 'Syllabus',
     }
-    
+
     type_name = type_mapping.get(type_slug)
     if not type_name:
         raise Http404("Resource type not found")
-    
+
     resource_type = get_object_or_404(ResourceType, name=type_name)
     resources = visible_resources().filter(resource_type=resource_type).order_by('-uploaded_at')
-    
-    # Filter by semester if specified
-    semester = request.GET.get('semester')
+
+    # Institution is the first step: without it, show the selection screen.
+    institution = request.GET.get('institution', '').strip().upper()
+    institution_name = dict(LTU_INSTITUTE_CHOICES).get(institution)
+
+    if not institution_name:
+        counts = {
+            row['subject__semester__program__institute']: row['total']
+            for row in (
+                resources.order_by()
+                .values('subject__semester__program__institute')
+                .annotate(total=Count('id'))
+            )
+        }
+        institutes = [
+            {
+                'code': code,
+                'label': label,
+                'icon': INSTITUTE_ICONS.get(code, 'bi-mortarboard'),
+                'resource_count': counts.get(code, 0),
+            }
+            for code, label in LTU_INSTITUTE_CHOICES
+        ]
+        return render(request, 'resources/select_institution.html', {
+            'resource_type': resource_type,
+            'institutes': institutes,
+        })
+
+    resources = resources.filter(subject__semester__program__institute=institution)
+
+    # Only semesters that actually have this resource type in this institution.
+    semester_numbers = sorted(set(
+        resources.values_list('subject__semester__number', flat=True)
+    ))
+
+    semester = request.GET.get('semester', '').strip()
+    if semester and semester not in {str(number) for number in semester_numbers}:
+        semester = ''
     if semester:
         resources = resources.filter(subject__semester__number=semester)
-    
+
     # Pagination
     paginator = Paginator(resources, 12)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
-    
-    # Get all semesters for filtering
-    semesters = Semester.objects.all().order_by('number')
-    
+
     context = {
         'resource_type': resource_type,
         'page_obj': page_obj,
-        'semesters': semesters,
+        'semesters': semester_numbers,
         'current_semester': semester,
+        'current_institution': institution,
+        'current_institution_name': institution_name,
     }
     return render(request, 'resources/resources_by_type.html', context)
 
@@ -210,4 +334,113 @@ def toggle_bookmark(request, pk):
     else:
         messages.success(request, 'Resource bookmarked.')
     return redirect('resource_detail', pk=pk)
+
+
+CHAT_MAX_MESSAGE_LENGTH = 1000
+
+
+def chat(request):
+    """RAG-powered chat page grounded in the uploaded course materials."""
+    initial_question = (request.GET.get('q') or '').strip()[:CHAT_MAX_MESSAGE_LENGTH]
+    return render(request, 'resources/chat.html', {
+        'max_message_length': CHAT_MAX_MESSAGE_LENGTH,
+        'initial_question': initial_question,
+    })
+
+
+def resource_assistant(request, pk):
+    """AI study assistant scoped to one resource."""
+    resource = get_object_or_404(visible_resources(), pk=pk)
+    initial_question = (request.GET.get('q') or '').strip()[:CHAT_MAX_MESSAGE_LENGTH]
+    return render(request, 'resources/chat.html', {
+        'max_message_length': CHAT_MAX_MESSAGE_LENGTH,
+        'initial_question': initial_question,
+        'assistant_resource': resource,
+    })
+
+
+@require_POST
+def chat_api(request):
+    """JSON endpoint used by the chat page: asks the RAG service and links citations."""
+    if is_rate_limited(client_key(request, 'chat'), CHAT_RATE_LIMIT, RATE_LIMIT_WINDOW_SECONDS):
+        return JsonResponse(
+            {'error': 'You are sending messages too quickly. Please wait a few minutes.'},
+            status=429,
+        )
+
+    try:
+        payload = json.loads(request.body or b'{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid request body.'}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({'error': 'Invalid request body.'}, status=400)
+
+    message = (payload.get('message') or '').strip()
+    if not message:
+        return JsonResponse({'error': 'Type a question first.'}, status=400)
+    if len(message) > CHAT_MAX_MESSAGE_LENGTH:
+        return JsonResponse(
+            {'error': f'Questions are limited to {CHAT_MAX_MESSAGE_LENGTH} characters.'},
+            status=400,
+        )
+
+    history = [
+        turn for turn in (payload.get('history') or [])
+        if isinstance(turn, str) and turn.strip()
+    ][-6:]
+
+    resource_id = payload.get('resource_id')
+    if resource_id is not None:
+        try:
+            resource_id = int(resource_id)
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'Invalid resource.'}, status=400)
+        if not visible_resources().filter(pk=resource_id).exists():
+            return JsonResponse({'error': 'Resource not found.'}, status=404)
+
+    reply = ask_ai_service(message, history=history, resource_id=resource_id)
+    if 'error' in reply:
+        return JsonResponse(reply, status=503)
+
+    # Only cite resources that exist and are publicly visible, with a stable order.
+    resource_ids = set()
+    for citation in reply['citations']:
+        if not isinstance(citation, dict):
+            continue
+        try:
+            resource_ids.add(int(citation.get('resource_id')))
+        except (TypeError, ValueError):
+            continue
+
+    resource_map = {
+        resource.pk: resource
+        for resource in visible_resources().filter(pk__in=resource_ids)
+    }
+
+    citations = []
+    seen_ids = set()
+    for citation in reply['citations']:
+        if not isinstance(citation, dict):
+            continue
+        try:
+            resource_id = int(citation.get('resource_id'))
+        except (TypeError, ValueError):
+            continue
+        if resource_id in seen_ids or resource_id not in resource_map:
+            continue
+        seen_ids.add(resource_id)
+        resource = resource_map[resource_id]
+        citations.append({
+            'resource_id': resource.pk,
+            'title': resource.title,
+            'subject': resource.subject.name,
+            'url': reverse('resource_detail', args=[resource.pk]),
+            'snippet': (citation.get('snippet') or '')[:300],
+        })
+
+    return JsonResponse({
+        'answer': reply['answer'],
+        'citations': citations,
+        'is_grounded': reply['is_grounded'],
+    })
 

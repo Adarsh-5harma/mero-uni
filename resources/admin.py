@@ -1,17 +1,24 @@
-from django.contrib import admin
-from .models import Semester, Subject, ResourceType, Resource, Bookmark
+from django.contrib import admin, messages
+from .models import Program, Semester, Subject, ResourceType, Resource, Bookmark
+
+@admin.register(Program)
+class ProgramAdmin(admin.ModelAdmin):
+    list_display = ['code', 'name', 'institute', 'degree_level', 'total_semesters', 'is_active']
+    list_filter = ['institute', 'degree_level', 'is_active']
+    search_fields = ['name', 'code']
+    ordering = ['institute', 'name']
 
 @admin.register(Semester)
 class SemesterAdmin(admin.ModelAdmin):
-    list_display = ['number', 'name', 'description']
-    list_filter = ['number']
-    search_fields = ['name', 'description']
-    ordering = ['number']
+    list_display = ['program', 'number', 'name']
+    list_filter = ['program__institute', 'program', 'number']
+    search_fields = ['name', 'program__name', 'program__code']
+    ordering = ['program', 'number']
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
     list_display = ['code', 'name', 'semester']
-    list_filter = ['semester']
+    list_filter = ['semester__program', 'semester']
     search_fields = ['name', 'code', 'description']
     ordering = ['semester', 'name']
 
@@ -20,6 +27,18 @@ class ResourceTypeAdmin(admin.ModelAdmin):
     list_display = ['name', 'description']
     search_fields = ['name', 'description']
 
+@admin.action(description='Approve selected resources')
+def approve_resources(modeladmin, request, queryset):
+    updated = queryset.update(status=Resource.Status.APPROVED)
+    modeladmin.message_user(request, f'{updated} resource(s) approved.', messages.SUCCESS)
+
+
+@admin.action(description='Reject selected resources')
+def reject_resources(modeladmin, request, queryset):
+    updated = queryset.update(status=Resource.Status.REJECTED)
+    modeladmin.message_user(request, f'{updated} resource(s) rejected.', messages.WARNING)
+
+
 @admin.register(Resource)
 class ResourceAdmin(admin.ModelAdmin):
     list_display = ['title', 'subject', 'resource_type', 'uploaded_by', 'status', 'uploaded_at', 'download_count']
@@ -27,6 +46,8 @@ class ResourceAdmin(admin.ModelAdmin):
     search_fields = ['title', 'description', 'subject__name', 'subject__code']
     readonly_fields = ['uploaded_at', 'updated_at', 'download_count']
     ordering = ['-uploaded_at']
+    actions = [approve_resources, reject_resources]
+    list_per_page = 25
     
     fieldsets = (
         ('Basic Information', {

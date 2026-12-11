@@ -309,12 +309,12 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="semesterDropdown" role="button" data-bs-toggle="dropdown">
-                            <i class="bi bi-calendar-week me-1"></i>Semesters
+                        <a class="nav-link dropdown-toggle" href="#" id="instituteDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-building me-1"></i>Institutes
                         </a>
                         <ul class="dropdown-menu">
-                            {% for i in "12345678" %}
-                            <li><a class="dropdown-item" href="{% url 'semester_detail' i %}">{{ i }}{% if i == "1" %}st{% elif i == "2" %}nd{% elif i == "3" %}rd{% else %}th{% endif %} Semester</a></li>
+                            {% for code, label in nav_institutes %}
+                            <li><a class="dropdown-item" href="{% url 'institute_detail' code %}">{{ label }}</a></li>
                             {% endfor %}
                         </ul>
                     </li>
@@ -323,16 +323,19 @@
                             <i class="bi bi-folder me-1"></i>Resources
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'notes' %}">Notes</a></li>
-                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'question-bank' %}">Question Banks</a></li>
-                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'lab-solutions' %}">Lab Solutions</a></li>
-                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'assignments' %}">Assignments</a></li>
-                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'past-papers' %}">Past Papers</a></li>
-                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'syllabus' %}">syllabus</a></li>
+                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'notes' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}">Notes</a></li>
+                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'question-bank' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}">Question Banks</a></li>
+                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'lab-solutions' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}">Lab Solutions</a></li>
+                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'assignments' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}">Assignments</a></li>
+                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'past-papers' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}">Past Papers</a></li>
+                            <li><a class="dropdown-item" href="{% url 'resources_by_type' 'syllabus' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}">syllabus</a></li>
                         </ul>
                     </li>
                     <li class="nav-item">
                      <a class="nav-link" href="{% url 'about' %}">About</a>
+                    </li>
+                    <li class="nav-item">
+                     <a class="nav-link" href="{% url 'chat' %}"><i class="bi bi-robot me-1"></i>AI Chat</a>
                     </li>
                     {% if user.is_authenticated %}
                     <li class="nav-item">
@@ -425,12 +428,12 @@
                 <div class="col-lg-2 col-md-4 mb-4 mb-md-0">
                     <h4 class="footer-heading">Resources</h4>
                     <ul class="footer-links">
-                        <li><a href="{% url 'resources_by_type' 'notes' %}"><i class="bi bi-chevron-right"></i> Notes</a></li>
-                        <li><a href="{% url 'resources_by_type' 'question-bank' %}"><i class="bi bi-chevron-right"></i> Question Banks</a></li>
-                        <li><a href="{% url 'resources_by_type' 'lab-solutions' %}"><i class="bi bi-chevron-right"></i> Lab Solutions</a></li>
-                        <li><a href="{% url 'resources_by_type' 'assignments' %}"><i class="bi bi-chevron-right"></i> Assignments</a></li>
-                        <li><a href="{% url 'resources_by_type' 'past-papers' %}"><i class="bi bi-chevron-right"></i> Past Papers</a></li>
-                        <li><a href="{% url 'resources_by_type' 'syllabus' %}"><i class="bi bi-chevron-right"></i> Syllabus</a></li>
+                        <li><a href="{% url 'resources_by_type' 'notes' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}"><i class="bi bi-chevron-right"></i> Notes</a></li>
+                        <li><a href="{% url 'resources_by_type' 'question-bank' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}"><i class="bi bi-chevron-right"></i> Question Banks</a></li>
+                        <li><a href="{% url 'resources_by_type' 'lab-solutions' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}"><i class="bi bi-chevron-right"></i> Lab Solutions</a></li>
+                        <li><a href="{% url 'resources_by_type' 'assignments' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}"><i class="bi bi-chevron-right"></i> Assignments</a></li>
+                        <li><a href="{% url 'resources_by_type' 'past-papers' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}"><i class="bi bi-chevron-right"></i> Past Papers</a></li>
+                        <li><a href="{% url 'resources_by_type' 'syllabus' %}{% if current_institution %}?institution={{ current_institution }}{% endif %}"><i class="bi bi-chevron-right"></i> Syllabus</a></li>
                 
                     </ul>
                 </div>

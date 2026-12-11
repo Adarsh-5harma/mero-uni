@@ -4,23 +4,33 @@ asgiref==3.11.0
     # via
     #   django
     #   merouni
-django==5.2.8
+certifi==2026.10.23
+    # via requests
+charset-normalizer==3.5.2
+    # via requests
+django==5.2.17
     # via merouni
 django-environ==0.12.0
     # via merouni
 gunicorn==23.0.0
     # via merouni
+idna==3.20
+    # via requests
 mysqlclient==2.2.7
     # via merouni
 packaging==25.0
     # via
     #   gunicorn
     #   merouni
-pillow==12.0.0
+pillow==13.0.0
     # via merouni
-pypdf==6.1.3
+psycopg2-binary==2.9.13
     # via merouni
-sqlparse==0.5.3
+pypdf==6.21.4
+    # via merouni
+requests==2.34.2
+    # via merouni
+sqlparse==0.6.0
     # via
     #   django
     #   merouni
@@ -28,5 +38,7 @@ tzdata==2025.2
     # via
     #   django
     #   merouni
+urllib3==2.8.0
+    # via requests
 whitenoise==6.11.0
     # via merouni

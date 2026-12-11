@@ -9,8 +9,7 @@ urlpatterns = [
     path('meroboss/', admin.site.urls),
     path('', include('resources.urls')),
     path('accounts/', include('accounts.urls')),
-    path('ai/', include('ai_learning.urls')),
-    
+        
 ]
 
 # Serve media files during development

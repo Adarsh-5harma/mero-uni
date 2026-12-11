@@ -1,6 +1,6 @@
 {% extends 'base/base.html' %}
 
-{% block title %}{{ semester.name }} - CSIT Resources{% endblock %}
+{% block title %}{{ semester.name }} - {{ semester.program.code }} - MeroUni Resources{% endblock %}
 
 {% block content %}
 <div class="container mt-4">
@@ -8,6 +8,8 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'institute_detail' semester.program.institute %}">{{ semester.program.institute_name }}</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'program_detail' semester.program.id %}">{{ semester.program.code }}</a></li>
             <li class="breadcrumb-item active">{{ semester.name }}</li>
         </ol>
     </nav>

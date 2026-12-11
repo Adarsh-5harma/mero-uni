@@ -36,5 +36,10 @@ class ResourceMetadata(BaseModel):
 class SearchQuery(BaseModel):
     query: str = Field(description = "The Student's search question")
     semester: Optional[int] = Field(default = None, description="Filter y semester")
+    resource_id: Optional[int] = Field(default=None, description="Filter by specific resource ID")
+    history: Optional[List[str]] = Field(
+        default=None,
+        description="Previous conversation turns (oldest first), used only to resolve follow-up references.",
+    )
     
         

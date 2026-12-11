@@ -1,14 +1,14 @@
-# MeroUni v2 🎓
+# MeroUni v2 ≡ƒÄô
 
 **An Intelligent, AI-Powered Academic Resource Hub for Lumbini Technological University (LTU)**
 
-MeroUni v2 is a full-stack, microservice-based **Retrieval-Augmented Generation (RAG)** platform that turns static university PDFs into an interactive, queryable knowledge base. Instead of just hosting files, MeroUni **reads them** — students upload a syllabus, lab manual, or past paper, and instantly chat with it to get **direct answers with exact page-level citations**.
+MeroUni v2 is a full-stack, microservice-based **Retrieval-Augmented Generation (RAG)** platform that turns static university PDFs into an interactive, queryable knowledge base. Instead of just hosting files, MeroUni **reads them** ΓÇö students upload a syllabus, lab manual, or past paper, and instantly chat with it to get **direct answers with exact page-level citations**.
 
-> Powered by a **local LLM (Ollama/Qwen 2.5)** and **vector search (ChromaDB)** — 100% free, privacy-first, and zero cloud API cost.
+> Powered by a **local LLM (Ollama/Qwen 2.5)** and **vector search (ChromaDB)** ΓÇö 100% free, privacy-first, and zero cloud API cost.
 
 ---
 
-## 📖 Table of Contents
+## ≡ƒôû Table of Contents
 
 - [Features](#-features)
 - [Architecture](#-architecture)
@@ -31,56 +31,56 @@ MeroUni v2 is a full-stack, microservice-based **Retrieval-Augmented Generation 
 
 ---
 
-## ✨ Features
+## Γ£¿ Features
 
-- 📤 **Smart PDF Upload** — Upload syllabi, lab manuals, past papers, and notes.
-- 🤖 **AI Metadata Extraction** — Automatically predicts **semester, subject, and document type** using Pydantic-validated LLM outputs (zero hallucinated fields).
-- 🔍 **Semantic Search** — Find content by meaning, not just keywords.
-- 💬 **Chat with Documents** — Ask natural-language questions and get **direct answers with exact page-level citations**.
-- 🛡️ **Grounding Guardrail** — Refuses out-of-scope questions via similarity threshold (no made-up answers).
-- 🔒 **Privacy-First** — All AI runs **locally** via Ollama; no student data leaves your machine/network.
-- 💸 **Zero Cost** — No paid cloud LLM APIs. Ever.
-- 👥 **User Accounts & Admin Moderation** — Django auth, document dashboard, and admin review.
-- ✅ **Well-Tested** — 66+ passing unit tests (39 AI tests + 27 web tests).
+- ≡ƒôñ **Smart PDF Upload** ΓÇö Upload syllabi, lab manuals, past papers, and notes.
+- ≡ƒñû **AI Metadata Extraction** ΓÇö Automatically predicts **semester, subject, and document type** using Pydantic-validated LLM outputs (zero hallucinated fields).
+- ≡ƒöì **Semantic Search** ΓÇö Find content by meaning, not just keywords.
+- ≡ƒÆ¼ **Chat with Documents** ΓÇö Ask natural-language questions and get **direct answers with exact page-level citations**.
+- ≡ƒ¢í∩╕Å **Grounding Guardrail** ΓÇö Refuses out-of-scope questions via similarity threshold (no made-up answers).
+- ≡ƒöÆ **Privacy-First** ΓÇö All AI runs **locally** via Ollama; no student data leaves your machine/network.
+- ≡ƒÆ╕ **Zero Cost** ΓÇö No paid cloud LLM APIs. Ever.
+- ≡ƒæÑ **User Accounts & Admin Moderation** ΓÇö Django auth, document dashboard, and admin review.
+- Γ£à **Well-Tested** ΓÇö 66+ passing unit tests (39 AI tests + 27 web tests).
 
 ---
 
-## 🏗️ Architecture
+## ≡ƒÅù∩╕Å Architecture
 
 ```
-┌────────────────────────┐        ┌────────────────────────────────────────┐
-│  Django Web App        │  REST  │        FastAPI AI Microservice          │
-│  - Auth / Users        │◄──────►│  ┌───────────┐   ┌──────────────────┐   │
-│  - Upload UI           │        │  │ Ingestion │   │  Query / RAG     │   │
-│  - Document Dashboard  │        │  │ PyMuPDF   │   │  retriever + LLM │   │
-│  - Chat interface      │        │  └─────┬─────┘   └────────┬─────────┘   │
-│  - Admin moderation    │        │        ▼                  ▼             │
-└───────────┬────────────┘        │  ┌───────────┐   ┌──────────────────┐   │
-            │                     │  │ Chunking  │   │  ChromaDB        │   │
-            ▼                     │  │ + Embeds  │──►│  (vector store)  │   │
-     ┌─────────────┐              │  └───────────┘   └──────────────────┘   │
-     │ PostgreSQL  │              │        │                                │
-     │ (metadata,  │              │        ▼                                │
-     │  users,     │              │  ┌───────────┐                          │
-     │  docs)      │              │  │  Ollama   │                          │
-     └─────────────┘              │  │ Qwen 2.5  │ (local LLM)              │
-                                  │  └───────────┘                          │
-                                  └────────────────────────────────────────┘
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ        ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé  Django Web App        Γöé  REST  Γöé        FastAPI AI Microservice          Γöé
+Γöé  - Auth / Users        ΓöéΓùäΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓû║Γöé  ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   Γöé
+Γöé  - Upload UI           Γöé        Γöé  Γöé Ingestion Γöé   Γöé  Query / RAG     Γöé   Γöé
+Γöé  - Document Dashboard  Γöé        Γöé  Γöé PyMuPDF   Γöé   Γöé  retriever + LLM Γöé   Γöé
+Γöé  - Chat interface      Γöé        Γöé  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   Γöé
+Γöé  - Admin moderation    Γöé        Γöé        Γû╝                  Γû╝             Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ        Γöé  ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   Γöé
+            Γöé                     Γöé  Γöé Chunking  Γöé   Γöé  ChromaDB        Γöé   Γöé
+            Γû╝                     Γöé  Γöé + Embeds  ΓöéΓöÇΓöÇΓû║Γöé  (vector store)  Γöé   Γöé
+     ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ              Γöé  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   Γöé
+     Γöé PostgreSQL  Γöé              Γöé        Γöé                                Γöé
+     Γöé (metadata,  Γöé              Γöé        Γû╝                                Γöé
+     Γöé  users,     Γöé              Γöé  ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ                          Γöé
+     Γöé  docs)      Γöé              Γöé  Γöé  Ollama   Γöé                          Γöé
+     ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ              Γöé  Γöé Qwen 2.5  Γöé (local LLM)              Γöé
+                                  Γöé  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ                          Γöé
+                                  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
 ```
 
 ### Core Pipeline
 
-1. **PDF Parsing** — PyMuPDF extracts text with page-number mapping.
-2. **Semantic Chunking** — Token-aware, overlap-controlled chunks preserving page boundaries.
-3. **Metadata Extraction** — LLM output constrained by **Pydantic schemas** → no hallucinated fields.
-4. **Embedding + Indexing** — Sentence-transformer embeddings stored in **ChromaDB**.
-5. **Retrieval** — Cosine top-k retrieval for a user query.
-6. **RAG Generation** — Grounded prompt with retrieved chunks + **citation enforcement**.
-7. **Guardrail** — Similarity threshold blocks out-of-scope questions.
+1. **PDF Parsing** ΓÇö PyMuPDF extracts text with page-number mapping.
+2. **Semantic Chunking** ΓÇö Token-aware, overlap-controlled chunks preserving page boundaries.
+3. **Metadata Extraction** ΓÇö LLM output constrained by **Pydantic schemas** ΓåÆ no hallucinated fields.
+4. **Embedding + Indexing** ΓÇö Sentence-transformer embeddings stored in **ChromaDB**.
+5. **Retrieval** ΓÇö Cosine top-k retrieval for a user query.
+6. **RAG Generation** ΓÇö Grounded prompt with retrieved chunks + **citation enforcement**.
+7. **Guardrail** ΓÇö Similarity threshold blocks out-of-scope questions.
 
 ---
 
-## 🛠️ Tech Stack
+## ≡ƒ¢á∩╕Å Tech Stack
 
 | Layer | Technology | Purpose |
 |---|---|---|
@@ -95,14 +95,14 @@ MeroUni v2 is a full-stack, microservice-based **Retrieval-Augmented Generation 
 
 ---
 
-## 📋 Prerequisites
+## ≡ƒôï Prerequisites
 
 Ensure you have the following installed:
 
-- **Python** ≥ 3.10
-- **PostgreSQL** ≥ 14
+- **Python** ΓëÑ 3.10
+- **PostgreSQL** ΓëÑ 14
 - **Docker** & **Docker Compose** (recommended path)
-- **Ollama** ≥ 0.1.30 — [Install Ollama](https://ollama.com/download)
+- **Ollama** ΓëÑ 0.1.30 ΓÇö [Install Ollama](https://ollama.com/download)
 - **Git**
 
 Pull the local model (first time only):
@@ -113,7 +113,7 @@ ollama pull qwen2.5:7b
 
 ---
 
-## 🚀 Getting Started
+## ≡ƒÜÇ Getting Started
 
 ### 1. Clone the Repository
 
@@ -233,12 +233,12 @@ ollama pull qwen2.5:7b
 
 ---
 
-## 💡 Usage
+## ≡ƒÆí Usage
 
 1. **Register / Log in** at `http://localhost:8000`.
 2. **Upload a PDF** (syllabus, lab manual, or past paper).
-3. **Wait for indexing** — the AI service extracts metadata, chunks, and embeds the document.
-4. **Review auto-tagged metadata** (semester, subject, document type) — admins can correct.
+3. **Wait for indexing** ΓÇö the AI service extracts metadata, chunks, and embeds the document.
+4. **Review auto-tagged metadata** (semester, subject, document type) ΓÇö admins can correct.
 5. **Open the Chat interface** and ask questions, e.g.:
    > *"What is a binary search tree?"*
    > *"Explain the topics in Unit 3 of the Machine Learning syllabus."*
@@ -247,7 +247,7 @@ ollama pull qwen2.5:7b
 
 ---
 
-## 🔌 API Reference
+## ≡ƒöî API Reference
 
 ### AI Microservice (FastAPI)
 
@@ -308,7 +308,7 @@ curl -X POST http://localhost:8001/query \
 
 ---
 
-## 🧪 Testing
+## ≡ƒº¬ Testing
 
 ### Run all tests
 
@@ -336,68 +336,68 @@ cd ai_service
 pytest --cov=app --cov-report=html
 ```
 
-Target: **66+ tests passing**, coverage ≥ 80% on the AI pipeline.
+Target: **66+ tests passing**, coverage ΓëÑ 80% on the AI pipeline.
 
 ---
 
-## 📁 Project Structure
+## ≡ƒôü Project Structure
 
 ```
 merouni-v2/
-├── docker-compose.yml
-├── .env.example
-├── README.md
-├── web/                          # Django Web App
-│   ├── manage.py
-│   ├── requirements.txt
-│   ├── merouni/                  # Project settings
-│   ├── accounts/                 # Auth & users
-│   ├── documents/                # Upload, metadata, dashboard
-│   ├── chat/                     # Chat UI + API client
-│   └── templates/
-├── ai_service/                   # FastAPI AI Microservice
-│   ├── requirements.txt
-│   ├── app/
-│   │   ├── main.py               # FastAPI entrypoint
-│   │   ├── routers/
-│   │   │   ├── ingest.py
-│   │   │   ├── query.py
-│   │   │   └── search.py
-│   │   ├── core/
-│   │   │   ├── pdf_parser.py     # PyMuPDF extraction
-│   │   │   ├── chunker.py        # Semantic chunking
-│   │   │   ├── embedder.py       # sentence-transformers
-│   │   │   ├── vector_store.py   # ChromaDB wrapper
-│   │   │   ├── rag.py            # RAG pipeline
-│   │   │   ├── guardrail.py      # Grounding threshold
-│   │   │   └── metadata.py       # Pydantic-validated extraction
-│   │   └── schemas/              # Pydantic models
-│   └── tests/                    # 39 AI tests
-├── data/
-│   ├── uploads/                  # Uploaded PDFs
-│   └── chroma/                   # ChromaDB persistence
-└── docs/
-    ├── diagrams/                 # UML, ER, deployment
-    └── evaluation/               # Metrics & reports
+Γö£ΓöÇΓöÇ docker-compose.yml
+Γö£ΓöÇΓöÇ .env.example
+Γö£ΓöÇΓöÇ README.md
+Γö£ΓöÇΓöÇ web/                          # Django Web App
+Γöé   Γö£ΓöÇΓöÇ manage.py
+Γöé   Γö£ΓöÇΓöÇ requirements.txt
+Γöé   Γö£ΓöÇΓöÇ merouni/                  # Project settings
+Γöé   Γö£ΓöÇΓöÇ accounts/                 # Auth & users
+Γöé   Γö£ΓöÇΓöÇ documents/                # Upload, metadata, dashboard
+Γöé   Γö£ΓöÇΓöÇ chat/                     # Chat UI + API client
+Γöé   ΓööΓöÇΓöÇ templates/
+Γö£ΓöÇΓöÇ ai_service/                   # FastAPI AI Microservice
+Γöé   Γö£ΓöÇΓöÇ requirements.txt
+Γöé   Γö£ΓöÇΓöÇ app/
+Γöé   Γöé   Γö£ΓöÇΓöÇ main.py               # FastAPI entrypoint
+Γöé   Γöé   Γö£ΓöÇΓöÇ routers/
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ ingest.py
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ query.py
+Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ search.py
+Γöé   Γöé   Γö£ΓöÇΓöÇ core/
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ pdf_parser.py     # PyMuPDF extraction
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ chunker.py        # Semantic chunking
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ embedder.py       # sentence-transformers
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ vector_store.py   # ChromaDB wrapper
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ rag.py            # RAG pipeline
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ guardrail.py      # Grounding threshold
+Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ metadata.py       # Pydantic-validated extraction
+Γöé   Γöé   ΓööΓöÇΓöÇ schemas/              # Pydantic models
+Γöé   ΓööΓöÇΓöÇ tests/                    # 39 AI tests
+Γö£ΓöÇΓöÇ data/
+Γöé   Γö£ΓöÇΓöÇ uploads/                  # Uploaded PDFs
+Γöé   ΓööΓöÇΓöÇ chroma/                   # ChromaDB persistence
+ΓööΓöÇΓöÇ docs/
+    Γö£ΓöÇΓöÇ diagrams/                 # UML, ER, deployment
+    ΓööΓöÇΓöÇ evaluation/               # Metrics & reports
 ```
 
 ---
 
-## 📊 Evaluation Metrics
+## ≡ƒôè Evaluation Metrics
 
 | Metric | Target | Status |
 |---|---|---|
-| Metadata extraction accuracy | ≥ 95% | 🔄 In progress |
-| Retrieval recall@5 | ≥ 0.85 | 🔄 In progress |
-| Citation correctness | ≥ 90% | 🔄 In progress |
-| Answer groundedness | ≥ 90% | 🔄 In progress |
-| Out-of-scope refusal rate | ≥ 95% | 🔄 In progress |
-| Median query latency | ≤ 10 s | 🔄 In progress |
-| Unit tests passing | 66+ | ✅ Achieved |
+| Metadata extraction accuracy | ΓëÑ 95% | ≡ƒöä In progress |
+| Retrieval recall@5 | ΓëÑ 0.85 | ≡ƒöä In progress |
+| Citation correctness | ΓëÑ 90% | ≡ƒöä In progress |
+| Answer groundedness | ΓëÑ 90% | ≡ƒöä In progress |
+| Out-of-scope refusal rate | ΓëÑ 95% | ≡ƒöä In progress |
+| Median query latency | Γëñ 10 s | ≡ƒöä In progress |
+| Unit tests passing | 66+ | Γ£à Achieved |
 
 ---
 
-## 🗺️ Roadmap
+## ≡ƒù║∩╕Å Roadmap
 
 - [x] Microservices scaffolding (Django + FastAPI)
 - [x] PDF ingestion & PyMuPDF extraction
@@ -407,14 +407,14 @@ merouni-v2/
 - [x] Grounding guardrail
 - [x] 66+ unit tests passing
 - [ ] Evaluation on labeled LTU dataset
-- [ ] Usability testing (SUS ≥ 75)
+- [ ] Usability testing (SUS ΓëÑ 75)
 - [ ] Admin moderation dashboard
 - [ ] (Future) OCR support for scanned PDFs
 - [ ] (Future) Multi-university deployment
 
 ---
 
-## 🤝 Contributing
+## ≡ƒñ¥ Contributing
 
 This is an academic capstone project, but contributions and feedback are welcome.
 
@@ -428,24 +428,48 @@ Please follow **PEP 8**, write tests for new features, and run `pytest` before o
 
 ---
 
-## 📄 License
+## ≡ƒôä License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **MIT License** ΓÇö see the [LICENSE](LICENSE) file for details.
 
 > **Disclaimer:** AI-generated answers are **study aids only** and are not official university material. Always verify against the original document.
 
 ---
 
-## 🙏 Acknowledgements
+## ≡ƒÖÅ Acknowledgements
 
-- **Lumbini Technological University (LTU)** — Institute of Engineering and Information Technology, for the academic framework.
-- **Ollama** and **Qwen** teams — for making local LLMs accessible.
-- **ChromaDB**, **PyMuPDF**, **FastAPI**, and **Django** communities — for excellent open-source tools.
-- **Capstone Supervisor** — for guidance throughout BAI445.
+- **Lumbini Technological University (LTU)** ΓÇö Institute of Engineering and Information Technology, for the academic framework.
+- **Ollama** and **Qwen** teams ΓÇö for making local LLMs accessible.
+- **ChromaDB**, **PyMuPDF**, **FastAPI**, and **Django** communities ΓÇö for excellent open-source tools.
+- **Capstone Supervisor** ΓÇö for guidance throughout BAI445.
 
 ---
 
 <p align="center">
-  <b>Built with ❤️ at LTU — Semester VII, B.Tech in CS & AI</b><br/>
+  <b>Built with Γ¥ñ∩╕Å at LTU ΓÇö Semester VII, B.Tech in CS & AI</b><br/>
   <i>From a static data graveyard to a dynamic, interactive learning environment.</i>
 </p>
+
+---
+
+### Google sign-in (optional)
+
+Create an **OAuth 2.0 Client ID (Web application)** in the Google Cloud Console and add
+`http://127.0.0.1:8001/accounts/google/callback/` (plus your production callback URL) as an
+authorized redirect URI. Then set in `.env`:
+
+```bash
+GOOGLE_CLIENT_ID=your-client-id
+GOOGLE_CLIENT_SECRET=your-client-secret
+# Optional: only if the auto-detected callback URL is wrong
+GOOGLE_OAUTH_REDIRECT_URI=
+```
+
+The "Continue with Google" button appears on login/signup only when both values are set.
+
+### Deployment (cPanel)
+
+Production deployment happens only after CI succeeds. On the cPanel server, set
+`APP_VENV` to the Python environment created by **Setup Python App**, pull the
+tested `main` branch, and run `bash deploy/deploy_cpanel.sh` from the application
+directory. Keep the production `.env` on the server; never add it to Git.
