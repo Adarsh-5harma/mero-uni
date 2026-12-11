@@ -212,17 +212,20 @@ def _hypothetical_answer(query: str) -> str:
     return " ".join((raw or "").split())[:HYDE_MAX_CHARS]
 
 
-def _retrieval_text(query: str, history) -> str:
-    """Text used for vector search: standalone query plus a HyDE expansion.
+def _retrieval_queries(query: str, history):
+    """Query formulations used for vector search.
 
-    The original query terms are kept alongside the hypothetical answer so
-    the lexical half of hybrid retrieval still sees what the student asked.
+    The standalone question is always searched. When HyDE is enabled its
+    hypothetical answer is searched as an additional view - keeping both
+    means a bad hypothetical draft can never make retrieval worse than
+    the raw question.
     """
     standalone = _rewrite_query(query, history)
+    queries = [standalone]
     hypothetical = _hypothetical_answer(standalone)
-    if not hypothetical:
-        return standalone
-    return f"{standalone}\n{hypothetical}"
+    if hypothetical and hypothetical != standalone:
+        queries.append(hypothetical)
+    return queries
 
 
 def _retrieve(query: str, n_results: int, where: dict = None):
@@ -249,6 +252,10 @@ def _retrieve(query: str, n_results: int, where: dict = None):
         distance = distances[i] if i < len(distances) else None
         # ChromaDB distance: lower is closer. Reject weak matches before calling the LLM.
         if distance is not None and distance > DISTANCE_THRESHOLD:
+            print(
+                f"⚠️ Rejected: Distance score was {distance:.3f}, "
+                f"which is greater than {DISTANCE_THRESHOLD}."
+            )
             continue
 
         normalized = _normalized(text)
@@ -270,6 +277,18 @@ def _retrieve(query: str, n_results: int, where: dict = None):
 
     chunks.sort(key=lambda chunk: chunk["score"], reverse=True)
     return chunks[:n_results]
+
+
+def _retrieve_many(queries, n_results: int, where: dict = None):
+    """Retrieve for several query formulations and merge by best score."""
+    merged = {}
+    for query in queries:
+        for chunk in _retrieve(query, n_results, where=where):
+            key = _normalized(chunk["text"])
+            if key not in merged or chunk["score"] > merged[key]["score"]:
+                merged[key] = chunk
+    ranked = sorted(merged.values(), key=lambda chunk: chunk["score"], reverse=True)
+    return ranked[:n_results]
 
 
 def _parse_json_object(raw: str) -> dict:
@@ -420,10 +439,14 @@ def rag_answer(request: SearchQuery):
     """Grounded RAG Q&A: hybrid search + cited answer generation."""
     print(f"RAG question: {request.query}")
     try:
-        retrieval_query = _retrieval_text(request.query, request.history)
-        if retrieval_query != request.query:
-            print(f"Retrieval text: {retrieval_query[:200]}")
-        chunks = _retrieve(retrieval_query, n_results=5, where=_build_where(request))
+        queries = _retrieval_queries(request.query, request.history)
+        if len(queries) > 1:
+            print(f"Retrieval queries: {queries}")
+        chunks = _retrieve_many(queries, n_results=5, where=_build_where(request))
+        if request.resource_id is not None:
+            print(f"✅ Retrieved {len(chunks)} chunks for resource {request.resource_id}.")
+        else:
+            print(f"✅ Retrieved {len(chunks)} chunks.")
         if not chunks:
             return {"answer": NO_ANSWER, "citations": [], "is_grounded": False}
 

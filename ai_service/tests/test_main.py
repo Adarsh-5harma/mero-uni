@@ -559,10 +559,10 @@ def test_rewrite_query_is_capped(monkeypatch):
 
 
 def test_rag_retrieves_with_rewritten_query(monkeypatch):
-    captured = {}
+    captured = {"queries": []}
 
     def fake_search(query, n_results=3, where=None):
-        captured["query"] = query
+        captured["queries"].append(query)
         return fake_results()
 
     monkeypatch.setattr(main, "search_vector_store", fake_search)
@@ -582,16 +582,16 @@ def test_rag_retrieves_with_rewritten_query(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert captured["query"].startswith("binary search tree complexity")
-    assert "O(log n) search complexity" in captured["query"]
+    assert captured["queries"][0] == "binary search tree complexity"
+    assert any("O(log n)" in query for query in captured["queries"])
 
 
 def test_rag_retrieves_with_original_query_without_history(monkeypatch):
-    captured = {}
+    captured = {"queries": []}
     monkeypatch.setattr(main, "HYDE_ENABLED", False)
 
     def fake_search(query, n_results=3, where=None):
-        captured["query"] = query
+        captured["queries"].append(query)
         return fake_results()
 
     monkeypatch.setattr(main, "search_vector_store", fake_search)
@@ -602,7 +602,46 @@ def test_rag_retrieves_with_original_query_without_history(monkeypatch):
 
     client.post("/rag", json={"query": "what is a stack?"})
 
-    assert captured["query"] == "what is a stack?"
+    assert captured["queries"] == ["what is a stack?"]
+
+
+def test_bad_hyde_draft_does_not_hide_good_matches(monkeypatch):
+    # Regression: HyDE drifted to "AI overview" for "Summarize this resource",
+    # pushing every Statistics chunk past the threshold. The raw query must
+    # still be searched.
+    captured = {}
+
+    def fake_search(query, n_results=3, where=None):
+        if "artificial intelligence" in query:
+            return fake_results(
+                texts=("unrelated AI text",), distances=(9.0,), metadatas=[{"resource_id": 9}],
+            )
+        return fake_results(
+            texts=("statistics assignment content",), distances=(1.4,),
+            metadatas=[{"resource_id": 38}],
+        )
+
+    monkeypatch.setattr(main, "search_vector_store", fake_search)
+
+    def fake_chat(prompt, **kwargs):
+        if "Hypothetical answer:" in prompt:
+            return "This resource covers artificial intelligence and machine learning."
+        captured["prompt"] = prompt
+        return json.dumps({
+            "answer": "A statistics assignment [Resource: 38].",
+            "citations": [{"resource_id": "38"}],
+            "is_grounded": True,
+        })
+
+    monkeypatch.setattr(main, "_chat", fake_chat)
+
+    response = client.post(
+        "/rag", json={"query": "Summarize this resource.", "resource_id": 38},
+    )
+
+    assert response.status_code == 200
+    assert "statistics assignment content" in captured["prompt"]
+    assert "unrelated AI text" not in captured["prompt"]
 
 
 # ---------------------------------------------------------------- HyDE
@@ -644,15 +683,17 @@ def test_hypothetical_answer_is_capped(monkeypatch):
     assert len(main._hypothetical_answer("q")) <= main.HYDE_MAX_CHARS
 
 
-def test_retrieval_text_combines_query_and_hypothesis(monkeypatch):
+def test_retrieval_queries_includes_hyde_draft(monkeypatch):
     monkeypatch.setattr(main, "_rewrite_query", lambda query, history: query)
     monkeypatch.setattr(main, "_hypothetical_answer", lambda query: "hypothetical answer")
 
-    assert main._retrieval_text("What is a BST?", None) == "What is a BST?\nhypothetical answer"
+    assert main._retrieval_queries("What is a BST?", None) == [
+        "What is a BST?", "hypothetical answer",
+    ]
 
 
-def test_retrieval_text_falls_back_without_hypothesis(monkeypatch):
+def test_retrieval_queries_falls_back_without_hypothesis(monkeypatch):
     monkeypatch.setattr(main, "_rewrite_query", lambda query, history: query)
     monkeypatch.setattr(main, "_hypothetical_answer", lambda query: "")
 
-    assert main._retrieval_text("What is a BST?", None) == "What is a BST?"
+    assert main._retrieval_queries("What is a BST?", None) == ["What is a BST?"]

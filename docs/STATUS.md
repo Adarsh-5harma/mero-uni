@@ -17,6 +17,7 @@
 - HyDE retrieval (`_hypothetical_answer` + `_retrieval_text`, `AI_HYDE_ENABLED`) and contextual chunk enrichment (`_context_prefix` prepends semester/subject/type to every embedded chunk) - 64 AI-service tests passing
 - AI service URL is now the `AI_SERVICE_URL` setting (default `http://127.0.0.1:8002`) used by services.py and signals.py; clearer offline messages/logging; chat suggestions send immediately with an enriched typing indicator; citation markers normalized (`[Resource: 33, Chunk: 0]` → `[Resource: 33]`); verified end-to-end against FastAPI on 8002
 - Fixed vector-store sync in `resources/signals.py`: ingest now posts the PDF as multipart (was JSON → 422, nothing ever indexed), deleted resources are removed from ChromaDB (`post_delete`), and signals are skipped under `manage.py test` (`settings.TESTING`); removed 2,845 orphaned chunks of a deleted resource
+- Fixed RAG retrieval after HyDE: searches both the standalone query and the hypothetical answer and merges results (`_retrieval_queries`, `_retrieve_many`), so a drifting HyDE draft cannot hide good matches; added threshold/retrieval logs. Root cause of the "Statistics Assignment I" assistant refusal (chunks were indexed; the AI-draft query scored 1.83+ vs threshold 1.5)
 - Admin moderation: `User.Role.ADMIN` synced from `is_superuser`/`is_staff` in `User.save()` (migration 0007 backfills existing users); `Resource` admin actions to approve/reject selected resources
 - uv uses Python 3.12 in .venv
 - VS Code interpreter set to .venv (3.12)
