@@ -391,6 +391,54 @@ def remove_resource(resource_id: int):
     return {"status": "removed", "resource_id": resource_id}
 
 
+@app.post("/suggest")
+def suggest_questions(file: UploadFile = File(...)):
+    """Generate starter study questions from an uploaded PDF."""
+    data = _read_upload(file)
+
+    fd, temp_file_path = tempfile.mkstemp(suffix=".pdf")
+    try:
+        with os.fdopen(fd, "wb") as buffer:
+            buffer.write(data)
+
+        text = _extract_pdf_text(temp_file_path, max_pages=EXTRACT_PAGES)
+        if len(text.strip()) < 50:
+            raise HTTPException(
+                status_code=400,
+                detail="No readable text found. PDF might be a scanned image.",
+            )
+
+        prompt = f"""
+        Read this course material excerpt and write exactly 3 short study
+        questions a student could ask about it. Return STRICT JSON:
+        {{"questions": ["...", "...", "..."]}}
+        No extra text.
+
+        Text:
+        {text[:MAX_EXTRACT_CHARS]}
+        """
+        try:
+            raw = _chat(prompt, temperature=0.0, num_predict=200)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"AI generation failed: {exc}")
+
+        try:
+            parsed = _parse_json_object(raw)
+        except (ValueError, json.JSONDecodeError):
+            raise HTTPException(status_code=502, detail="AI returned invalid questions.")
+
+        questions = []
+        for question in parsed.get("questions", []):
+            if isinstance(question, str) and question.strip() and question.strip() not in questions:
+                questions.append(question.strip())
+        if not questions:
+            raise HTTPException(status_code=502, detail="AI returned no questions.")
+        return {"questions": questions[:5]}
+    finally:
+        if os.path.exists(temp_file_path):
+            os.remove(temp_file_path)
+
+
 @app.post("/search")
 def search_documents(request: SearchQuery):
     """Semantic search with a short generated answer."""

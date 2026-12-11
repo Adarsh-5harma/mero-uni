@@ -80,6 +80,35 @@ def search_ai_service(query, n_results=3):
         return []
 
 
+def suggest_questions(file_path):
+    """
+    Asks the AI service for starter study questions about a PDF.
+
+    Returns a list of question strings (possibly empty).
+    """
+    if not os.path.exists(file_path):
+        print(f"❌ File not found: {file_path}")
+        return []
+
+    try:
+        with open(file_path, 'rb') as f:
+            files = {'file': (os.path.basename(file_path), f, 'application/pdf')}
+            response = requests.post(_ai_url('/suggest'), files=files, timeout=120)
+
+        if response.status_code == 200:
+            return response.json().get('questions', [])
+
+        print(f"❌ AI Suggest Error {response.status_code}: {response.text}")
+        return []
+
+    except requests.exceptions.ConnectionError:
+        _connection_error('suggest')
+        return []
+    except Exception as e:
+        print(f"❌ Unexpected Error: {e}")
+        return []
+
+
 def ask_ai_service(question, history=None, resource_id=None):
     """
     Sends a question to the FastAPI RAG endpoint and returns the grounded answer.

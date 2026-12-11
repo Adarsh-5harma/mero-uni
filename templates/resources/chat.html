@@ -161,11 +161,19 @@
                 <div class="bubble">
 {% if assistant_resource %}
 Hi! I'm your study assistant for "{{ assistant_resource.title }}". Ask me to explain, summarize, or quiz you on it.
+                    {% if assistant_resource.suggested_questions %}
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        {% for question in assistant_resource.suggested_questions %}
+                        <button type="button" class="suggestion" data-question="{{ question }}">{{ question }}</button>
+                        {% endfor %}
+                    </div>
+                    {% else %}
                     <div class="d-flex flex-wrap gap-2 mt-3">
                         <button type="button" class="suggestion" data-question="Summarize this resource.">Summarize this resource</button>
                         <button type="button" class="suggestion" data-question="What are the key topics covered in this resource?">Key topics</button>
                         <button type="button" class="suggestion" data-question="Generate 5 exam questions from this resource.">Generate exam questions</button>
                     </div>
+                    {% endif %}
 {% else %}
 Namaste! I'm your academic AI assistant. I answer from the course materials uploaded to MeroUni and cite the resources I use. What would you like to learn?
                     <div class="d-flex flex-wrap gap-2 mt-3">

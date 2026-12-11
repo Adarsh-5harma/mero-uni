@@ -6,7 +6,7 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from .models import Resource, ResourceType, Subject
-from .services import extract_pdf_metadata
+from .services import extract_pdf_metadata, suggest_questions
 
 
 def _ai_sync_enabled():
@@ -40,6 +40,12 @@ def auto_extract_metadata(sender, instance, created, **kwargs):
 
     # Persist the metadata so the vector store entry can reference it.
     instance.save()
+
+    # Generate starter questions for the study assistant.
+    questions = suggest_questions(pdf_path)
+    if questions:
+        instance.suggested_questions = questions
+        instance.save(update_fields=['suggested_questions'])
 
     # 2. Send the PDF to the vector store (multipart - matches /ingest).
     print("📥 Sending to Vector DB...")

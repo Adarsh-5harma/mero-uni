@@ -106,6 +106,11 @@ class Resource(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPROVED)
     moderation_note = models.TextField(blank=True)
     download_count = models.PositiveIntegerField(default=0)
+    suggested_questions = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="AI-generated starter questions for the study assistant",
+    )
     
     class Meta:
         ordering = ['-uploaded_at']

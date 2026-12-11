@@ -390,6 +390,75 @@ def test_remove_resource_endpoint(monkeypatch):
     assert removed == [12]
 
 
+# ---------------------------------------------------------------- /suggest
+
+
+def test_suggest_returns_questions(monkeypatch):
+    monkeypatch.setattr(
+        main, "_chat",
+        lambda *a, **k: '{"questions": ["What is a stack?", "When is LIFO useful?", "What is O(1)?"]}',
+    )
+
+    response = client.post("/suggest", files=upload())
+
+    assert response.status_code == 200
+    assert response.json()["questions"] == [
+        "What is a stack?", "When is LIFO useful?", "What is O(1)?",
+    ]
+
+
+def test_suggest_dedupes_and_caps_questions(monkeypatch):
+    monkeypatch.setattr(
+        main, "_chat",
+        lambda *a, **k: '{"questions": ["a?", "a?", "b?", "c?", "d?", "e?", "f?"]}',
+    )
+
+    response = client.post("/suggest", files=upload())
+
+    assert response.json()["questions"] == ["a?", "b?", "c?", "d?", "e?"]
+
+
+def test_suggest_rejects_non_pdf():
+    response = client.post("/suggest", files=upload(name="notes.txt"))
+
+    assert response.status_code == 400
+    assert "Only PDF files" in response.json()["detail"]
+
+
+def test_suggest_rejects_pdf_without_text():
+    response = client.post("/suggest", files=upload(content=make_pdf()))
+
+    assert response.status_code == 400
+    assert "No readable text" in response.json()["detail"]
+
+
+def test_suggest_returns_502_on_invalid_model_output(monkeypatch):
+    monkeypatch.setattr(main, "_chat", lambda *a, **k: "not json at all")
+
+    response = client.post("/suggest", files=upload())
+
+    assert response.status_code == 502
+
+
+def test_suggest_returns_502_when_ollama_fails(monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("ollama is down")
+
+    monkeypatch.setattr(main, "_chat", boom)
+
+    response = client.post("/suggest", files=upload())
+
+    assert response.status_code == 502
+
+
+def test_suggest_returns_502_when_no_questions(monkeypatch):
+    monkeypatch.setattr(main, "_chat", lambda *a, **k: '{"questions": []}')
+
+    response = client.post("/suggest", files=upload())
+
+    assert response.status_code == 502
+
+
 # ---------------------------------------------------------------- retrieval quality
 
 

@@ -428,6 +428,21 @@ class ChatInterfaceTests(TestCase):
         self.assertContains(response, 'AI Study Assistant')
         self.assertContains(response, 'Python Notes')
 
+    def test_assistant_page_shows_generated_questions(self):
+        self.resource.suggested_questions = ['What is sampling?', 'Explain standard error.']
+        self.resource.save(update_fields=['suggested_questions'])
+
+        response = self.client.get(reverse('resource_assistant', args=[self.resource.pk]))
+
+        self.assertContains(response, 'What is sampling?')
+        self.assertContains(response, 'Explain standard error.')
+        self.assertNotContains(response, 'Generate exam questions')
+
+    def test_assistant_page_falls_back_to_static_questions(self):
+        response = self.client.get(reverse('resource_assistant', args=[self.resource.pk]))
+
+        self.assertContains(response, 'Summarize this resource')
+
     def test_resource_assistant_returns_404_for_missing_resource(self):
         response = self.client.get(reverse('resource_assistant', args=[999999]))
 
@@ -652,9 +667,10 @@ class VectorStoreSignalTests(TestCase):
         self.assertFalse(Resource.objects.filter(pk=pk).exists())
 
     @override_settings(TESTING=False)
+    @patch('resources.signals.suggest_questions', return_value=[])
     @patch('resources.signals.requests.post')
     @patch('resources.signals.extract_pdf_metadata')
-    def test_new_upload_is_ingested_as_multipart(self, extract, post):
+    def test_new_upload_is_ingested_as_multipart(self, extract, post, suggest):
         extract.return_value = {'resource_type': 'notes', 'subject': 'Programming'}
         post.return_value.status_code = 200
 
@@ -669,6 +685,23 @@ class VectorStoreSignalTests(TestCase):
         self.assertEqual(post.call_args.kwargs['data']['resource_id'], resource.pk)
         self.assertEqual(post.call_args.kwargs['data']['subject'], 'Programming')
         self.assertEqual(post.call_args.kwargs['data']['semester'], 1)
+
+    @override_settings(TESTING=False)
+    @patch('resources.signals.requests.post')
+    @patch('resources.signals.suggest_questions')
+    @patch('resources.signals.extract_pdf_metadata')
+    def test_upload_stores_suggested_questions(self, extract, suggest, post):
+        extract.return_value = {'resource_type': 'notes', 'subject': 'Programming'}
+        suggest.return_value = ['What is X?', 'Why Y?', 'How Z?']
+        post.return_value.status_code = 200
+
+        resource = Resource.objects.create(
+            title='With Questions', subject=self.subject, resource_type=self.resource_type,
+            uploaded_by=self.user, file=SimpleUploadedFile('questions.pdf', b'%PDF test'),
+        )
+
+        resource.refresh_from_db()
+        self.assertEqual(resource.suggested_questions, ['What is X?', 'Why Y?', 'How Z?'])
 
     @patch('resources.signals.requests.delete')
     def test_no_ai_calls_during_tests_by_default(self, delete):
