@@ -1,475 +1,265 @@
-# MeroUni v2 ≡ƒÄô
+# MeroUni 🎓
 
-**An Intelligent, AI-Powered Academic Resource Hub for Lumbini Technological University (LTU)**
+**An AI-powered academic resource hub for B.Tech CS&AI students at Lumbini Technological University (LTU).**
 
-MeroUni v2 is a full-stack, microservice-based **Retrieval-Augmented Generation (RAG)** platform that turns static university PDFs into an interactive, queryable knowledge base. Instead of just hosting files, MeroUni **reads them** ΓÇö students upload a syllabus, lab manual, or past paper, and instantly chat with it to get **direct answers with exact page-level citations**.
+MeroUni turns static course documents into an interactive knowledge base. Students browse resources by institute, program and semester, upload notes and past papers, and **chat with their course materials** - getting grounded answers with citations back to the source document. Everything runs locally: no cloud LLM APIs, no student data leaving the machine.
 
-> Powered by a **local LLM (Ollama/Qwen 2.5)** and **vector search (ChromaDB)** ΓÇö 100% free, privacy-first, and zero cloud API cost.
-
----
-
-## ≡ƒôû Table of Contents
-
-- [Features](#-features)
-- [Architecture](#-architecture)
-- [Tech Stack](#-tech-stack)
-- [Prerequisites](#-prerequisites)
-- [Getting Started](#-getting-started)
-  - [1. Clone the Repository](#1-clone-the-repository)
-  - [2. Environment Variables](#2-environment-variables)
-  - [3. Run with Docker Compose (Recommended)](#3-run-with-docker-compose-recommended)
-  - [4. Manual Setup (Development)](#4-manual-setup-development)
-- [Usage](#-usage)
-- [API Reference](#-api-reference)
-- [Testing](#-testing)
-- [Project Structure](#-project-structure)
-- [Evaluation Metrics](#-evaluation-metrics)
-- [Roadmap](#-roadmap)
-- [Contributing](#-contributing)
-- [License](#-license)
-- [Acknowledgements](#-acknowledgements)
+> Stack: **Django 5.2** (web) + **FastAPI** (AI microservice) + **PostgreSQL** + **ChromaDB** + **Ollama / Qwen 2.5** (local LLM).
 
 ---
 
-## Γ£¿ Features
+## Features
 
-- ≡ƒôñ **Smart PDF Upload** ΓÇö Upload syllabi, lab manuals, past papers, and notes.
-- ≡ƒñû **AI Metadata Extraction** ΓÇö Automatically predicts **semester, subject, and document type** using Pydantic-validated LLM outputs (zero hallucinated fields).
-- ≡ƒöì **Semantic Search** ΓÇö Find content by meaning, not just keywords.
-- ≡ƒÆ¼ **Chat with Documents** ΓÇö Ask natural-language questions and get **direct answers with exact page-level citations**.
-- ≡ƒ¢í∩╕Å **Grounding Guardrail** ΓÇö Refuses out-of-scope questions via similarity threshold (no made-up answers).
-- ≡ƒöÆ **Privacy-First** ΓÇö All AI runs **locally** via Ollama; no student data leaves your machine/network.
-- ≡ƒÆ╕ **Zero Cost** ΓÇö No paid cloud LLM APIs. Ever.
-- ≡ƒæÑ **User Accounts & Admin Moderation** ΓÇö Django auth, document dashboard, and admin review.
-- Γ£à **Well-Tested** ΓÇö 66+ passing unit tests (39 AI tests + 27 web tests).
+- 🏫 **Institute-first browsing** - LTU institutes (Engineering, IT, Agriculture, Forestry, Tourism) → programs → semesters → subjects → resources.
+- 📚 **Official curriculum seeded** - the complete B.Tech CS&AI curriculum (46 courses, 8 semesters) is available as data, with an idempotent `seed_curriculum` command.
+- 📤 **Resource uploads** - PDF/Word/PowerPoint/text with size and type validation; AI-assisted metadata extraction.
+- 💬 **RAG chat** - multi-turn conversation grounded in indexed course materials, with citations linked back to resources.
+- 🤖 **Per-resource study assistant** - "Chat with this document", scoped to a single resource.
+- 🔍 **Semantic search** - meaning-based retrieval, not just keywords.
+- 🛡️ **Grounding guardrail** - refuses when the materials don't support an answer instead of hallucinating.
+- 👤 **Accounts & Google sign-in** - Django auth plus optional Google OAuth 2.0 / OpenID Connect.
+- 🛠️ **Admin moderation** - approve/reject submitted resources from the Django admin.
+- ⏱️ **Rate limiting** - per-IP limits on the expensive AI endpoints.
+- ✅ **Tested** - 111 Django tests and 64 AI-service tests.
 
 ---
 
-## ≡ƒÅù∩╕Å Architecture
+## Architecture
 
 ```
-ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ        ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
-Γöé  Django Web App        Γöé  REST  Γöé        FastAPI AI Microservice          Γöé
-Γöé  - Auth / Users        ΓöéΓùäΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓû║Γöé  ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   Γöé
-Γöé  - Upload UI           Γöé        Γöé  Γöé Ingestion Γöé   Γöé  Query / RAG     Γöé   Γöé
-Γöé  - Document Dashboard  Γöé        Γöé  Γöé PyMuPDF   Γöé   Γöé  retriever + LLM Γöé   Γöé
-Γöé  - Chat interface      Γöé        Γöé  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   Γöé
-Γöé  - Admin moderation    Γöé        Γöé        Γû╝                  Γû╝             Γöé
-ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ        Γöé  ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ   Γöé
-            Γöé                     Γöé  Γöé Chunking  Γöé   Γöé  ChromaDB        Γöé   Γöé
-            Γû╝                     Γöé  Γöé + Embeds  ΓöéΓöÇΓöÇΓû║Γöé  (vector store)  Γöé   Γöé
-     ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ              Γöé  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ   Γöé
-     Γöé PostgreSQL  Γöé              Γöé        Γöé                                Γöé
-     Γöé (metadata,  Γöé              Γöé        Γû╝                                Γöé
-     Γöé  users,     Γöé              Γöé  ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ                          Γöé
-     Γöé  docs)      Γöé              Γöé  Γöé  Ollama   Γöé                          Γöé
-     ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ              Γöé  Γöé Qwen 2.5  Γöé (local LLM)              Γöé
-                                  Γöé  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ                          Γöé
-                                  ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+┌──────────────────────────┐            ┌─────────────────────────────────────┐
+│  Django Web App (:8001)   │   REST     │   FastAPI AI Service (:8002)         │
+│  - Auth / Google OAuth   │◄──────────►│   /extract  /ingest  /search  /rag   │
+│  - Curriculum browsing   │            │   /resources/{id}                   │
+│  - Upload + moderation   │            │                                     │
+│  - Chat UI               │            │   ┌────────────┐  ┌──────────────┐  │
+└───────────┬──────────────┘            │   │  ChromaDB  │  │    Ollama    │  │
+            │                           │   │ (vectors)  │  │  Qwen 2.5    │  │
+            ▼                           │   └────────────┘  └──────────────┘  │
+     ┌──────────────┐                   └─────────────────────────────────────┘
+     │  PostgreSQL  │
+     └──────────────┘
 ```
 
-### Core Pipeline
+### The RAG pipeline
 
-1. **PDF Parsing** ΓÇö PyMuPDF extracts text with page-number mapping.
-2. **Semantic Chunking** ΓÇö Token-aware, overlap-controlled chunks preserving page boundaries.
-3. **Metadata Extraction** ΓÇö LLM output constrained by **Pydantic schemas** ΓåÆ no hallucinated fields.
-4. **Embedding + Indexing** ΓÇö Sentence-transformer embeddings stored in **ChromaDB**.
-5. **Retrieval** ΓÇö Cosine top-k retrieval for a user query.
-6. **RAG Generation** ΓÇö Grounded prompt with retrieved chunks + **citation enforcement**.
-7. **Guardrail** ΓÇö Similarity threshold blocks out-of-scope questions.
-
----
-
-## ≡ƒ¢á∩╕Å Tech Stack
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| **Web App** | Django + PostgreSQL | Auth, ORM, admin, document metadata |
-| **AI Microservice** | FastAPI + PyMuPDF | Async ingestion & query API, PDF extraction |
-| **Vector Database** | ChromaDB | Persistent local vector store |
-| **LLM Engine** | Ollama (Qwen 2.5) | Local, free, privacy-first generation |
-| **Embeddings** | sentence-transformers | Offline semantic embeddings |
-| **Validation** | Pydantic | Strict schema enforcement |
-| **Testing** | Pytest + Django Test Runner | 66+ unit/integration tests |
-| **Deployment** | Docker Compose | Reproducible local deployment |
+1. **PDF parsing** - PyMuPDF extracts text page by page.
+2. **Contextual chunking** - paragraph/sentence-aware splits; each chunk is prefixed with its document context (`Context: Semester 5 OOP Notes. ...`) before embedding.
+3. **Indexing** - chunks plus metadata (resource, page, subject, semester, type) are stored in ChromaDB.
+4. **Query understanding** - follow-up questions are rewritten into standalone queries using the chat history; **HyDE** expands the query with a hypothetical answer to close the semantic gap.
+5. **Hybrid retrieval** - vector candidates are filtered by distance, de-duplicated, and re-ranked by blending semantic similarity with query-term overlap.
+6. **Grounded generation** - strict prompt with a context budget; the answer must cite `[Resource: <id>]`.
+7. **Validation** - citations are checked against what was actually retrieved, and invalid markers are stripped before the answer reaches the UI.
 
 ---
 
-## ≡ƒôï Prerequisites
+## Tech stack
 
-Ensure you have the following installed:
+| Layer | Technology |
+|---|---|
+| Web app | Django 5.2, PostgreSQL, WhiteNoise |
+| AI service | FastAPI, Uvicorn, Pydantic |
+| Vector store | ChromaDB (persistent, local) |
+| LLM | Ollama - `qwen2.5-coder:7b` by default |
+| PDF parsing | PyMuPDF |
+| Package manager | uv (workspace: Django + AI service share one `.venv`) |
+| Tests | Django test runner, pytest |
 
-- **Python** ΓëÑ 3.10
-- **PostgreSQL** ΓëÑ 14
-- **Docker** & **Docker Compose** (recommended path)
-- **Ollama** ΓëÑ 0.1.30 ΓÇö [Install Ollama](https://ollama.com/download)
-- **Git**
+---
 
-Pull the local model (first time only):
+## Project structure
+
+```
+mero-uni/
+├── manage.py
+├── pyproject.toml / uv.lock          # uv workspace (root + ai_service)
+├── accounts/                        # auth, Google OAuth, roles
+├── resources/                       # programs, semesters, subjects, resources, chat
+│   ├── curriculum.py                # official CS&AI curriculum data
+│   ├── services.py                  # client for the AI microservice
+│   ├── signals.py                   # ingest/remove documents on upload/delete
+│   ├── throttling.py                # cache-based rate limiter
+│   ├── management/commands/         # seed_curriculum
+│   └── tests.py
+├── merouni/                         # Django settings & root URLs
+├── ai_service/                      # FastAPI RAG microservice
+│   ├── main.py                      # endpoints + RAG orchestration
+│   ├── vector_store.py              # chunking, ingestion, ChromaDB search
+│   ├── schemas.py                   # Pydantic request/response models
+│   └── tests/
+├── templates/                       # Bootstrap UI
+├── static/
+├── docs/
+└── deploy/                          # cPanel deployment script
+```
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Python **3.12+**, [uv](https://docs.astral.sh/uv/)
+- PostgreSQL 14+
+- [Ollama](https://ollama.com/download) with a model pulled: `ollama pull qwen2.5-coder:7b`
+
+### 1. Clone and install
 
 ```bash
-ollama pull qwen2.5:7b
+git clone https://github.com/Adarsh-5harma/mero-uni.git
+cd mero-uni
+uv sync --all-packages        # installs both Django and AI service dependencies
 ```
 
----
+### 2. Configure environment
 
-## ≡ƒÜÇ Getting Started
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/<your-username>/merouni-v2.git
-cd merouni-v2
-```
-
-### 2. Environment Variables
-
-Copy the example env file and configure it:
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env`:
+Create a `.env` file in the repository root:
 
 ```env
-# Django
-DJANGO_SECRET_KEY=change-me-in-production
-DJANGO_DEBUG=True
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+SECRET_KEY=change-me-in-production
+ENVIRONMENT=development
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+DATABASE_URL=postgres://merouni:password@localhost:5432/merouni
 
-# PostgreSQL
-POSTGRES_DB=merouni
-POSTGRES_USER=merouni
-POSTGRES_PASSWORD=merouni_dev_password
-POSTGRES_HOST=db
-POSTGRES_PORT=5432
-
-# FastAPI AI Service
-AI_SERVICE_URL=http://ai-service:8000
-AI_SERVICE_API_KEY=change-me-too
-
-# Ollama
-OLLAMA_BASE_URL=http://ollama:11434
-OLLAMA_MODEL=qwen2.5:7b
-
-# Vector Store
-CHROMA_PERSIST_DIR=/data/chroma
-
-# Embeddings
-EMBEDDING_MODEL=all-MiniLM-L6-v2
-
-# Retrieval
-TOP_K=5
-SIMILARITY_THRESHOLD=0.35
+# Base URL of the FastAPI AI service
+AI_SERVICE_URL=http://127.0.0.1:8002
 ```
 
-### 3. Run with Docker Compose (Recommended)
+Optional Google sign-in (button is hidden unless configured):
+
+```env
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# GOOGLE_OAUTH_REDIRECT_URI=   # defaults to <host>/accounts/google/callback/
+```
+
+### 3. Prepare the database and run
 
 ```bash
-docker compose up --build
+uv run python manage.py migrate      # seeds the curriculum via migration 0005
+uv run python manage.py createsuperuser
+uv run python manage.py runserver 127.0.0.1:8001
 ```
 
-Services will be available at:
+### 4. Run the AI service
 
-| Service | URL |
+In a second terminal:
+
+```bash
+cd ai_service
+uv run uvicorn main:app --host 127.0.0.1 --port 8002 --reload
+```
+
+> The AI service has **no authentication** - keep it bound to localhost and never expose it publicly.
+
+### AI service configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama server URL |
+| `OLLAMA_MODEL` | `qwen2.5-coder:7b` | Model for extraction and generation |
+| `OLLAMA_TIMEOUT` | `120` | Ollama request timeout (seconds) |
+| `AI_DISTANCE_THRESHOLD` | `1.5` | Max vector distance for a relevant match |
+| `AI_MAX_CONTEXT_CHARS` | `6000` | Context budget sent to the model |
+| `AI_HYDE_ENABLED` | `1` | HyDE query expansion (`0` disables) |
+| `AI_MAX_UPLOAD_BYTES` | `20971520` | Max accepted PDF size (20 MB) |
+| `CHROMA_PATH` | `./chroma_db` | ChromaDB persistence directory |
+
+---
+
+## Usage
+
+1. Open http://127.0.0.1:8001 and pick your institute.
+2. Browse a program and semester, or open **Resources → Notes** (you'll be asked for your institution first).
+3. Submit a PDF from **Submit** - it is extracted, tagged and indexed by the AI service.
+4. Open **AI Chat** (or a resource's **AI Study Assistant**) and ask questions.
+   Example: *"Explain normalization with an example."*
+5. Read the answer with citations, then click a citation to open the source resource.
+
+---
+
+## API reference
+
+### AI service (FastAPI, port 8002)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | Health check |
+| `POST` | `/extract` | Upload a PDF (`multipart/form-data`, field `file`) → structured metadata |
+| `POST` | `/ingest` | Upload a PDF + `resource_id`, `subject`, `resource_type`, `semester` → indexes chunks |
+| `DELETE` | `/resources/{id}` | Remove all indexed chunks for a resource |
+| `POST` | `/search` | `{"query": "..."}` → semantic matches + short answer |
+| `POST` | `/rag` | `{"query": "...", "history": [...], "resource_id": 7}` → grounded answer with validated citations |
+
+### Django routes (port 8001)
+
+| Path | Description |
 |---|---|
-| Django Web App | http://localhost:8000 |
-| FastAPI Docs (Swagger) | http://localhost:8001/docs |
-| ChromaDB | http://localhost:8002 |
-| Ollama | http://localhost:11434 |
+| `/` | Home - institutes |
+| `/institute/<code>/` | Programs of one institute |
+| `/program/<id>/` | Semester ladder |
+| `/semester/<id>/` | Subjects |
+| `/subject/<id>/` | Resources of a subject |
+| `/type/<slug>/?institution=IT` | Resources by type, scoped to an institute |
+| `/resource/<id>/` | Resource detail |
+| `/resource/<id>/assistant/` | AI study assistant for one resource |
+| `/chat/` | Global AI chat |
+| `/search/?q=...` | Search |
+| `/accounts/login/`, `/accounts/signup/` | Authentication |
+| `/meroboss/` | Django admin |
 
-Create a superuser:
+---
+
+## Curriculum data
+
+`resources/curriculum.py` is the single source of truth for the CS&AI programme (46 courses across 8 semesters). Migration `0005` seeds it on deploy, and the command can refresh it at any time:
 
 ```bash
-docker compose exec web python manage.py createsuperuser
+uv run python manage.py seed_curriculum                 # create/update courses
+uv run python manage.py seed_curriculum --prune         # also delete courses not in the curriculum
+uv run python manage.py seed_curriculum --dry-run       # report only
 ```
 
-### 4. Manual Setup (Development)
+---
 
-<details>
-<summary><b>Click to expand manual setup steps</b></summary>
-
-#### a) PostgreSQL
-
-Create the database and user:
-
-```sql
-CREATE DATABASE merouni;
-CREATE USER merouni WITH PASSWORD 'merouni_dev_password';
-GRANT ALL PRIVILEGES ON DATABASE merouni TO merouni;
-```
-
-#### b) Django Web App
+## Testing
 
 ```bash
-cd web
-python -m venv .venv
-source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver 8000
-```
+# Django (111 tests)
+uv run python manage.py test
 
-#### c) FastAPI AI Service
-
-```bash
-cd ai_service
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8001
-```
-
-#### d) Ollama
-
-```bash
-ollama serve              # in a separate terminal
-ollama pull qwen2.5:7b
-```
-
-</details>
-
----
-
-## ≡ƒÆí Usage
-
-1. **Register / Log in** at `http://localhost:8000`.
-2. **Upload a PDF** (syllabus, lab manual, or past paper).
-3. **Wait for indexing** ΓÇö the AI service extracts metadata, chunks, and embeds the document.
-4. **Review auto-tagged metadata** (semester, subject, document type) ΓÇö admins can correct.
-5. **Open the Chat interface** and ask questions, e.g.:
-   > *"What is a binary search tree?"*
-   > *"Explain the topics in Unit 3 of the Machine Learning syllabus."*
-6. Receive a **direct answer with page-level citations**, e.g.:
-   > *"A binary search tree is a node-based binary tree data structure...* **[ML_Syllabus.pdf, p. 12]**
-
----
-
-## ≡ƒöî API Reference
-
-### AI Microservice (FastAPI)
-
-Interactive docs: `http://localhost:8001/docs`
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/ingest` | Upload & index a PDF (multipart/form-data) |
-| `POST` | `/query` | Ask a question; returns answer + citations |
-| `POST` | `/search` | Semantic search over indexed chunks |
-| `GET` | `/documents` | List indexed documents |
-| `GET` | `/documents/{id}` | Get document metadata & status |
-| `DELETE` | `/documents/{id}` | Remove a document & its vectors |
-| `GET` | `/health` | Service + Ollama + ChromaDB health check |
-
-#### Example: Query
-
-```bash
-curl -X POST http://localhost:8001/query \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: $AI_SERVICE_API_KEY" \
-  -d '{
-    "question": "What is a binary search tree?",
-    "document_ids": ["doc_123"],
-    "top_k": 5
-  }'
-```
-
-#### Example Response
-
-```json
-{
-  "answer": "A binary search tree is a node-based binary tree where each node has at most two children, and for each node, all values in the left subtree are less than the node's value, and all values in the right subtree are greater.",
-  "citations": [
-    {
-      "document_id": "doc_123",
-      "document_name": "ML_Syllabus.pdf",
-      "page": 12,
-      "snippet": "...binary search tree is a node-based binary tree data structure..."
-    }
-  ],
-  "grounded": true,
-  "latency_ms": 3240
-}
-```
-
-### Django Web App
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET/POST` | `/accounts/register/` | User registration |
-| `GET/POST` | `/accounts/login/` | Login |
-| `GET` | `/documents/` | Document dashboard |
-| `POST` | `/documents/upload/` | Upload a document |
-| `GET` | `/documents/<id>/` | Document detail |
-| `GET/POST` | `/chat/<document_id>/` | Chat interface |
-| `GET` | `/admin/` | Django admin (moderation) |
-
----
-
-## ≡ƒº¬ Testing
-
-### Run all tests
-
-```bash
-# Django tests (27)
-cd web
-python manage.py test
-
-# AI microservice tests (39)
-cd ../ai_service
-pytest -v
-```
-
-### With Docker
-
-```bash
-docker compose exec web python manage.py test
-docker compose exec ai-service pytest -v
-```
-
-### Coverage
-
-```bash
-cd ai_service
-pytest --cov=app --cov-report=html
-```
-
-Target: **66+ tests passing**, coverage ΓëÑ 80% on the AI pipeline.
-
----
-
-## ≡ƒôü Project Structure
-
-```
-merouni-v2/
-Γö£ΓöÇΓöÇ docker-compose.yml
-Γö£ΓöÇΓöÇ .env.example
-Γö£ΓöÇΓöÇ README.md
-Γö£ΓöÇΓöÇ web/                          # Django Web App
-Γöé   Γö£ΓöÇΓöÇ manage.py
-Γöé   Γö£ΓöÇΓöÇ requirements.txt
-Γöé   Γö£ΓöÇΓöÇ merouni/                  # Project settings
-Γöé   Γö£ΓöÇΓöÇ accounts/                 # Auth & users
-Γöé   Γö£ΓöÇΓöÇ documents/                # Upload, metadata, dashboard
-Γöé   Γö£ΓöÇΓöÇ chat/                     # Chat UI + API client
-Γöé   ΓööΓöÇΓöÇ templates/
-Γö£ΓöÇΓöÇ ai_service/                   # FastAPI AI Microservice
-Γöé   Γö£ΓöÇΓöÇ requirements.txt
-Γöé   Γö£ΓöÇΓöÇ app/
-Γöé   Γöé   Γö£ΓöÇΓöÇ main.py               # FastAPI entrypoint
-Γöé   Γöé   Γö£ΓöÇΓöÇ routers/
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ ingest.py
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ query.py
-Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ search.py
-Γöé   Γöé   Γö£ΓöÇΓöÇ core/
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ pdf_parser.py     # PyMuPDF extraction
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ chunker.py        # Semantic chunking
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ embedder.py       # sentence-transformers
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ vector_store.py   # ChromaDB wrapper
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ rag.py            # RAG pipeline
-Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ guardrail.py      # Grounding threshold
-Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ metadata.py       # Pydantic-validated extraction
-Γöé   Γöé   ΓööΓöÇΓöÇ schemas/              # Pydantic models
-Γöé   ΓööΓöÇΓöÇ tests/                    # 39 AI tests
-Γö£ΓöÇΓöÇ data/
-Γöé   Γö£ΓöÇΓöÇ uploads/                  # Uploaded PDFs
-Γöé   ΓööΓöÇΓöÇ chroma/                   # ChromaDB persistence
-ΓööΓöÇΓöÇ docs/
-    Γö£ΓöÇΓöÇ diagrams/                 # UML, ER, deployment
-    ΓööΓöÇΓöÇ evaluation/               # Metrics & reports
+# AI service (64 tests)
+uv run pytest ai_service/tests -q
 ```
 
 ---
 
-## ≡ƒôè Evaluation Metrics
+## Deployment
 
-| Metric | Target | Status |
-|---|---|---|
-| Metadata extraction accuracy | ΓëÑ 95% | ≡ƒöä In progress |
-| Retrieval recall@5 | ΓëÑ 0.85 | ≡ƒöä In progress |
-| Citation correctness | ΓëÑ 90% | ≡ƒöä In progress |
-| Answer groundedness | ΓëÑ 90% | ≡ƒöä In progress |
-| Out-of-scope refusal rate | ΓëÑ 95% | ≡ƒöä In progress |
-| Median query latency | Γëñ 10 s | ≡ƒöä In progress |
-| Unit tests passing | 66+ | Γ£à Achieved |
+- CI (`.github/workflows`) runs migration checks, Django security checks, tests and static-file collection on every push.
+- Production uses cPanel: set `APP_VENV` to the Python environment created by **Setup Python App**, pull `main`, and run `bash deploy/deploy_cpanel.sh`.
+- Before going public, enable HTTPS hardening (`SECURE_SSL_REDIRECT`, secure cookies, HSTS) and set the real `ALLOWED_HOSTS`.
 
 ---
 
-## ≡ƒù║∩╕Å Roadmap
+## Roadmap
 
-- [x] Microservices scaffolding (Django + FastAPI)
-- [x] PDF ingestion & PyMuPDF extraction
-- [x] Semantic chunking + ChromaDB indexing
-- [x] Pydantic-validated metadata extraction
-- [x] RAG query endpoint with citations
-- [x] Grounding guardrail
-- [x] 66+ unit tests passing
-- [ ] Evaluation on labeled LTU dataset
-- [ ] Usability testing (SUS ΓëÑ 75)
-- [ ] Admin moderation dashboard
-- [ ] (Future) OCR support for scanned PDFs
-- [ ] (Future) Multi-university deployment
+- [ ] LLM-generated suggested questions per resource
+- [ ] Program/stream step in the browsing flow
+- [ ] Retrieval evaluation on a labelled LTU dataset
+- [ ] OCR support for scanned PDFs
+- [ ] Shared cache (Redis) for rate limiting across workers
 
 ---
 
-## ≡ƒñ¥ Contributing
+## Acknowledgements
 
-This is an academic capstone project, but contributions and feedback are welcome.
-
-1. Fork the repository.
-2. Create a feature branch: `git checkout -b feature/your-feature`.
-3. Commit your changes: `git commit -m "feat: add your feature"`.
-4. Push: `git push origin feature/your-feature`.
-5. Open a Pull Request.
-
-Please follow **PEP 8**, write tests for new features, and run `pytest` before opening a PR.
-
----
-
-## ≡ƒôä License
-
-This project is licensed under the **MIT License** ΓÇö see the [LICENSE](LICENSE) file for details.
-
-> **Disclaimer:** AI-generated answers are **study aids only** and are not official university material. Always verify against the original document.
-
----
-
-## ≡ƒÖÅ Acknowledgements
-
-- **Lumbini Technological University (LTU)** ΓÇö Institute of Engineering and Information Technology, for the academic framework.
-- **Ollama** and **Qwen** teams ΓÇö for making local LLMs accessible.
-- **ChromaDB**, **PyMuPDF**, **FastAPI**, and **Django** communities ΓÇö for excellent open-source tools.
-- **Capstone Supervisor** ΓÇö for guidance throughout BAI445.
-
----
+- **Lumbini Technological University (LTU)** - Institute of Engineering and Information Technology.
+- **Ollama** and **Qwen** teams for accessible local LLMs.
+- The **ChromaDB**, **PyMuPDF**, **FastAPI** and **Django** communities.
 
 <p align="center">
-  <b>Built with Γ¥ñ∩╕Å at LTU ΓÇö Semester VII, B.Tech in CS & AI</b><br/>
+  <b>Built with ❤️ at LTU - B.Tech in CS & AI</b><br/>
   <i>From a static data graveyard to a dynamic, interactive learning environment.</i>
 </p>
-
----
-
-### Google sign-in (optional)
-
-Create an **OAuth 2.0 Client ID (Web application)** in the Google Cloud Console and add
-`http://127.0.0.1:8001/accounts/google/callback/` (plus your production callback URL) as an
-authorized redirect URI. Then set in `.env`:
-
-```bash
-GOOGLE_CLIENT_ID=your-client-id
-GOOGLE_CLIENT_SECRET=your-client-secret
-# Optional: only if the auto-detected callback URL is wrong
-GOOGLE_OAUTH_REDIRECT_URI=
-```
-
-The "Continue with Google" button appears on login/signup only when both values are set.
-
-### Deployment (cPanel)
-
-Production deployment happens only after CI succeeds. On the cPanel server, set
-`APP_VENV` to the Python environment created by **Setup Python App**, pull the
-tested `main` branch, and run `bash deploy/deploy_cpanel.sh` from the application
-directory. Keep the production `.env` on the server; never add it to Git.
