@@ -188,6 +188,12 @@ def remove_resource_from_vector_store(resource_id: int) -> None:
     print(f"Removed resource {resource_id} from ChromaDB.")
 
 
+def count_resource_chunks(resource_id: int) -> int:
+    """Return how many chunks are indexed for one resource."""
+    data = get_collection().get(where={"resource_id": int(resource_id)}, include=[])
+    return len(data.get("ids", []))
+
+
 def search_vector_store(query: str, n_results: int = 3, where: dict = None):
     """
     Searches ChromaDB for the most relevant chunks.

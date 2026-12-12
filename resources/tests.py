@@ -1,4 +1,5 @@
 import json
+from io import StringIO
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -555,7 +556,7 @@ class AiServiceClientTests(TestCase):
     @override_settings(AI_SERVICE_URL='http://ai.internal:9999')
     @patch('resources.services.requests.post')
     def test_ai_service_url_comes_from_settings(self, post):
-        from .services import ask_ai_service
+        from .services import RAG_TIMEOUT_SECONDS, ask_ai_service
 
         post.return_value.status_code = 200
         post.return_value.json.return_value = {
@@ -565,6 +566,7 @@ class AiServiceClientTests(TestCase):
         ask_ai_service('q')
 
         self.assertEqual(post.call_args.args[0], 'http://ai.internal:9999/rag')
+        self.assertEqual(post.call_args.kwargs['timeout'], RAG_TIMEOUT_SECONDS)
 
     @patch(
         'resources.services.requests.post',
@@ -708,6 +710,45 @@ class VectorStoreSignalTests(TestCase):
         self.resource.delete()
 
         delete.assert_not_called()
+
+
+class CheckIngestionCommandTests(TestCase):
+    @patch('resources.management.commands.check_ingestion.requests.get')
+    def test_reports_chunk_count(self, get):
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {'resource_id': 38, 'chunks': 13}
+        out = StringIO()
+
+        call_command('check_ingestion', 38, stdout=out)
+
+        self.assertIn('13 chunks indexed', out.getvalue())
+        self.assertTrue(get.call_args.args[0].endswith('/resources/38/chunks'))
+
+    @patch('resources.management.commands.check_ingestion.requests.get')
+    def test_warns_when_no_chunks(self, get):
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {'resource_id': 99, 'chunks': 0}
+        out = StringIO()
+
+        call_command('check_ingestion', 99, stdout=out)
+
+        self.assertIn('no chunks indexed', out.getvalue())
+
+    @patch(
+        'resources.management.commands.check_ingestion.requests.get',
+        side_effect=requests.exceptions.ConnectionError,
+    )
+    def test_fails_cleanly_when_ai_service_is_down(self, get):
+        with self.assertRaises(CommandError):
+            call_command('check_ingestion', 38)
+
+    @patch('resources.management.commands.check_ingestion.requests.get')
+    def test_fails_on_error_response(self, get):
+        get.return_value.status_code = 500
+        get.return_value.text = 'boom'
+
+        with self.assertRaises(CommandError):
+            call_command('check_ingestion', 38)
 
 
 class ResourceTypeFilterTests(TestCase):

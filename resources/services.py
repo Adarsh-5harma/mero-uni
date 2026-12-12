@@ -4,6 +4,11 @@ import requests
 from django.conf import settings
 
 
+# A local 7B model on CPU can take minutes: the /rag pipeline makes several
+# LLM calls (history rewrite, HyDE draft, final answer) on a cold model.
+RAG_TIMEOUT_SECONDS = 300
+
+
 def _ai_url(path):
     """Build an AI service endpoint URL from the single configured base URL."""
     return f"{settings.AI_SERVICE_URL}{path}"
@@ -125,7 +130,7 @@ def ask_ai_service(question, history=None, resource_id=None):
     print(f"💬 Asking RAG Service: {question}")
 
     try:
-        response = requests.post(_ai_url('/rag'), json=payload, timeout=120)
+        response = requests.post(_ai_url('/rag'), json=payload, timeout=RAG_TIMEOUT_SECONDS)
 
         if response.status_code == 200:
             data = response.json()

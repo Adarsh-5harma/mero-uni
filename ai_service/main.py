@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from schemas import ResourceMetadata, SearchQuery
 from vector_store import (
+    count_resource_chunks,
     ingest_pdf_to_vector_store,
     remove_resource_from_vector_store,
     search_vector_store,
@@ -20,7 +21,7 @@ app = FastAPI(title="MeroUni AI Service")
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5-coder:7b")
 OLLAMA_TIMEOUT = float(os.environ.get("OLLAMA_TIMEOUT", "120"))
-DISTANCE_THRESHOLD = float(os.environ.get("AI_DISTANCE_THRESHOLD", "1.5"))
+DISTANCE_THRESHOLD = float(os.environ.get("AI_DISTANCE_THRESHOLD", "2.0"))
 MAX_UPLOAD_BYTES = int(os.environ.get("AI_MAX_UPLOAD_BYTES", str(20 * 1024 * 1024)))
 MAX_CONTEXT_CHARS = int(os.environ.get("AI_MAX_CONTEXT_CHARS", "6000"))
 
@@ -189,11 +190,23 @@ def _rewrite_query(query: str, history) -> str:
     return rewritten or query
 
 
+def _looks_degenerate(text: str) -> bool:
+    """Detect looping or meta-talk in a generated draft (seen with small models)."""
+    words = text.split()
+    if len(words) < 8:
+        return False
+    unique_ratio = len({word.lower() for word in words}) / len(words)
+    if unique_ratio < 0.5:
+        return True
+    lowered = text.lower()
+    return 'hypothetical answer' in lowered or lowered.count('?') > 3
+
+
 def _hypothetical_answer(query: str) -> str:
     """HyDE: draft a short hypothetical answer to embed instead of the bare query.
 
-    Returns "" when disabled or on failure, so retrieval can fall back to
-    the query itself.
+    Returns "" when disabled, on failure, or when the draft degenerates
+    (looping/meta-talk), so retrieval can fall back to the query itself.
     """
     if not HYDE_ENABLED:
         return ""
@@ -209,7 +222,11 @@ def _hypothetical_answer(query: str) -> str:
         raw = _chat(prompt, temperature=0.0, num_predict=80)
     except Exception:
         return ""
-    return " ".join((raw or "").split())[:HYDE_MAX_CHARS]
+    hypothetical = " ".join((raw or "").split())[:HYDE_MAX_CHARS]
+    if _looks_degenerate(hypothetical):
+        print("⚠️ Discarding degenerate HyDE draft.")
+        return ""
+    return hypothetical
 
 
 def _retrieval_queries(query: str, history):
@@ -240,6 +257,9 @@ def _retrieve(query: str, n_results: int, where: dict = None):
     documents = (results.get("documents") or [[]])[0]
     distances = (results.get("distances") or [[]])[0]
     metadatas = (results.get("metadatas") or [[]])[0]
+
+    if distances:
+        print(f"📏 Distances for {query[:60]!r}: {[round(d, 3) for d in distances if d is not None]}")
 
     query_tokens = _tokens(query)
     chunks = []
@@ -379,6 +399,16 @@ def ingest_resource(
     finally:
         if os.path.exists(temp_file_path):
             os.remove(temp_file_path)
+
+
+@app.get("/resources/{resource_id}/chunks")
+def resource_chunks(resource_id: int):
+    """Debug helper: number of chunks indexed for a resource."""
+    try:
+        chunks = count_resource_chunks(resource_id)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Chunk lookup failed: {exc}")
+    return {"resource_id": resource_id, "chunks": chunks}
 
 
 @app.delete("/resources/{resource_id}")

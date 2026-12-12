@@ -390,6 +390,32 @@ def test_remove_resource_endpoint(monkeypatch):
     assert removed == [12]
 
 
+def test_resource_chunks_endpoint(monkeypatch):
+    monkeypatch.setattr(main, "count_resource_chunks", lambda rid: 13)
+
+    response = client.get("/resources/38/chunks")
+
+    assert response.status_code == 200
+    assert response.json() == {"resource_id": 38, "chunks": 13}
+
+
+def test_retrieve_prints_distances_before_threshold(monkeypatch, capsys):
+    monkeypatch.setattr(
+        main, "search_vector_store",
+        lambda *a, **k: fake_results(
+            texts=("close", "far"),
+            distances=(0.2, 9.0),
+            metadatas=[{"resource_id": 7}, {"resource_id": 8}],
+        ),
+    )
+
+    main._retrieve("q", 2)
+
+    out = capsys.readouterr().out
+    assert "Distances for 'q'" in out
+    assert "0.2" in out and "9.0" in out
+
+
 # ---------------------------------------------------------------- /suggest
 
 
@@ -750,6 +776,19 @@ def test_hypothetical_answer_is_capped(monkeypatch):
     monkeypatch.setattr(main, "_chat", lambda *a, **k: "word " * 500)
 
     assert len(main._hypothetical_answer("q")) <= main.HYDE_MAX_CHARS
+
+
+def test_hypothetical_answer_discards_repetitive_loop(monkeypatch):
+    monkeypatch.setattr(main, "HYDE_ENABLED", True)
+    looped = (
+        "The student asked 'How many questions?' and the hypothetical answer provided is "
+        "'The student asked 'How many questions?' and the hypothetical answer provided is "
+        "'The student asked 'How many questions?' and the hypothetical answer provided is "
+        "'The student asked 'How many questions?' and the hypothetical answer provided is '"
+    )
+    monkeypatch.setattr(main, "_chat", lambda *a, **k: looped)
+
+    assert main._hypothetical_answer("how many questions") == ""
 
 
 def test_retrieval_queries_includes_hyde_draft(monkeypatch):

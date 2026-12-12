@@ -23,6 +23,11 @@ class FakeCollection:
     def delete(self, where=None):
         self.deleted.append(where)
 
+    def get(self, where=None, include=None):
+        self.gets = getattr(self, 'gets', [])
+        self.gets.append(where)
+        return {'ids': ['chunk-a', 'chunk-b']}
+
 
 # ---------------------------------------------------------------- build_chunks
 
@@ -206,3 +211,11 @@ def test_remove_resource_deletes_chunks(monkeypatch):
     vector_store.remove_resource_from_vector_store(9)
 
     assert fake.deleted == [{"resource_id": 9}]
+
+
+def test_count_resource_chunks(monkeypatch):
+    fake = FakeCollection()
+    monkeypatch.setattr(vector_store, "get_collection", lambda: fake)
+
+    assert vector_store.count_resource_chunks(9) == 2
+    assert fake.gets == [{"resource_id": 9}]

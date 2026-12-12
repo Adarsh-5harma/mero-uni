@@ -20,6 +20,7 @@
 - Fixed RAG retrieval after HyDE: searches both the standalone query and the hypothetical answer and merges results (`_retrieval_queries`, `_retrieve_many`), so a drifting HyDE draft cannot hide good matches; added threshold/retrieval logs. Root cause of the "Statistics Assignment I" assistant refusal (chunks were indexed; the AI-draft query scored 1.83+ vs threshold 1.5)
 - Suggested questions (Upgrade 4): FastAPI `/suggest` endpoint, `Resource.suggested_questions` JSON field (migration 0006), generated on upload via the signal, backfilled for indexed resources, and rendered as clickable chips in the study assistant
 - Defense prep: production HTTPS hardening in settings (`if not DEBUG and not TESTING`: SSL redirect, secure cookies, HSTS, proxy header), `docs/DEMO_SCRIPT.md` 3-minute demo script, README start commands for Ollama + FastAPI (8002) + Django (8001)
+- AI assistant debugging: distance scores logged before threshold filtering, `GET /resources/{id}/chunks` + `check_ingestion` command, Django RAG timeout raised to 300s, default `AI_DISTANCE_THRESHOLD` 2.0 (relevant chunks scored 1.5-1.8), degenerate HyDE drafts discarded (looping/meta-talk guard)
 - Admin moderation: `User.Role.ADMIN` synced from `is_superuser`/`is_staff` in `User.save()` (migration 0007 backfills existing users); `Resource` admin actions to approve/reject selected resources
 - uv uses Python 3.12 in .venv
 - VS Code interpreter set to .venv (3.12)
