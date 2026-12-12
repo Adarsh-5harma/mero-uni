@@ -20,7 +20,7 @@ MeroUni turns static course documents into an interactive knowledge base. Studen
 - 👤 **Accounts & Google sign-in** - Django auth plus optional Google OAuth 2.0 / OpenID Connect.
 - 🛠️ **Admin moderation** - approve/reject submitted resources from the Django admin.
 - ⏱️ **Rate limiting** - per-IP limits on the expensive AI endpoints.
-- ✅ **Tested** - 111 Django tests and 64 AI-service tests.
+- ✅ **Tested** - 114 Django tests and 72 AI-service tests.
 
 ---
 
@@ -29,7 +29,7 @@ MeroUni turns static course documents into an interactive knowledge base. Studen
 ```
 ┌──────────────────────────┐            ┌─────────────────────────────────────┐
 │  Django Web App (:8001)   │   REST     │   FastAPI AI Service (:8002)         │
-│  - Auth / Google OAuth   │◄──────────►│   /extract  /ingest  /search  /rag   │
+│  - Auth / Google OAuth   │◄──────────►│   /extract /ingest /search /rag /suggest │
 │  - Curriculum browsing   │            │   /resources/{id}                   │
 │  - Upload + moderation   │            │                                     │
 │  - Chat UI               │            │   ┌────────────┐  ┌──────────────┐  │
@@ -134,22 +134,37 @@ GOOGLE_CLIENT_SECRET=
 # GOOGLE_OAUTH_REDIRECT_URI=   # defaults to <host>/accounts/google/callback/
 ```
 
-### 3. Prepare the database and run
+### 3. Prepare the database
 
 ```bash
 uv run python manage.py migrate      # seeds the curriculum via migration 0005
 uv run python manage.py createsuperuser
-uv run python manage.py runserver 127.0.0.1:8001
 ```
 
-### 4. Run the AI service
+### 4. Start the full stack (three terminals)
 
-In a second terminal:
+**Terminal 1 - Ollama (local LLM):**
+
+```bash
+ollama serve
+# first time only:
+ollama pull qwen2.5-coder:7b
+```
+
+**Terminal 2 - FastAPI AI service (port 8002):**
 
 ```bash
 cd ai_service
 uv run uvicorn main:app --host 127.0.0.1 --port 8002 --reload
 ```
+
+**Terminal 3 - Django web app (port 8001):**
+
+```bash
+uv run python manage.py runserver 127.0.0.1:8001
+```
+
+Then open http://127.0.0.1:8001.
 
 > The AI service has **no authentication** - keep it bound to localhost and never expose it publicly.
 
@@ -191,6 +206,7 @@ uv run uvicorn main:app --host 127.0.0.1 --port 8002 --reload
 | `DELETE` | `/resources/{id}` | Remove all indexed chunks for a resource |
 | `POST` | `/search` | `{"query": "..."}` → semantic matches + short answer |
 | `POST` | `/rag` | `{"query": "...", "history": [...], "resource_id": 7}` → grounded answer with validated citations |
+| `POST` | `/suggest` | Upload a PDF (`multipart/form-data`, field `file`) → 3 suggested study questions |
 
 ### Django routes (port 8001)
 
@@ -226,10 +242,10 @@ uv run python manage.py seed_curriculum --dry-run       # report only
 ## Testing
 
 ```bash
-# Django (111 tests)
+# Django (114 tests)
 uv run python manage.py test
 
-# AI service (64 tests)
+# AI service (72 tests)
 uv run pytest ai_service/tests -q
 ```
 
@@ -239,7 +255,7 @@ uv run pytest ai_service/tests -q
 
 - CI (`.github/workflows`) runs migration checks, Django security checks, tests and static-file collection on every push.
 - Production uses cPanel: set `APP_VENV` to the Python environment created by **Setup Python App**, pull `main`, and run `bash deploy/deploy_cpanel.sh`.
-- Before going public, enable HTTPS hardening (`SECURE_SSL_REDIRECT`, secure cookies, HSTS) and set the real `ALLOWED_HOSTS`.
+- Before going public, set the real `ALLOWED_HOSTS`. HTTPS hardening (SSL redirect, secure cookies, HSTS) is applied automatically when `DEBUG=False` - see `merouni/settings.py` - and keep the AI service bound to localhost.
 
 ---
 
