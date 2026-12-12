@@ -16,7 +16,7 @@ members = [
 [[package]]
 name = "ai-service"
 version = "0.1.0"
-source = { editable = "ai_service" }
+source = { virtual = "ai_service" }
 dependencies = [
     { name = "chromadb" },
     { name = "fastapi" },
