@@ -1,6 +1,6 @@
-# Mero Uni 🇳🇵 – CS & AI Resources Platform
+# Mero Uni 🇳🇵 – LTU Academic Resource Hub
 
-The ultimate resource hub for Computer Science & Artificial Intelligence students in Nepal.
+The ultimate resource hub for students of Lumbini Technological University across all institutes, programs and semesters.
 
 ### Features
 - Semester-wise subjects and resources

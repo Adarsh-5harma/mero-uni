@@ -48,52 +48,72 @@
                     {% endif %}
                     
                     <!-- File Preview -->
-                    <!-- In resources/resource_detail.html -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">File Preview</h5>
+                            {% if previewable %}
+                            <button id="fullscreen-btn" class="btn btn-outline-secondary btn-sm" type="button">
+                                <i class="bi bi-arrows-fullscreen me-1"></i>View Fullscreen
+                            </button>
+                            {% endif %}
+                        </div>
 
-<div class="mb-4">
-    <!-- 1. The Header with our custom button -->
-    <div class="d-flex justify-content-between align-items-center">
-        <h5>File Preview</h5>
-        <button id="fullscreen-btn" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrows-fullscreen me-1"></i>View Fullscreen
-        </button>
-    </div>
+                        <div class="border rounded mt-2 overflow-hidden bg-light">
+                            {% if resource.file %}
+                                {% if previewable %}
+                                <iframe
+                                    id="pdf-iframe"
+                                    src="{% url 'preview_resource' resource.pk %}"
+                                    title="Preview of {{ resource.title }}"
+                                    width="100%"
+                                    height="600"
+                                    style="border:0; display:block;"
+                                    allowfullscreen>
+                                </iframe>
+                                {% else %}
+                                <div class="p-4 text-center">
+                                    <i class="bi bi-file-earmark-text display-1 text-muted mb-3"></i>
+                                    <p class="mb-2"><strong>Inline preview is not available for this file type.</strong></p>
+                                    <a href="{% url 'download_resource' resource.pk %}" class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-download me-1"></i>Download to view
+                                    </a>
+                                </div>
+                                {% endif %}
+                                <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2 small text-muted border-top">
+                                    <span class="text-truncate"><i class="bi bi-paperclip me-1"></i>{{ resource.file.name }}</span>
+                                    {% if previewable %}
+                                    <a href="{% url 'preview_resource' resource.pk %}" target="_blank" rel="noopener" class="text-nowrap">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Open in new tab
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                            <div class="p-4 text-center">
+                                <i class="bi bi-file-earmark-text display-1 text-muted mb-3"></i>
+                                <p class="mb-2"><strong>File not available</strong></p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
 
-    <!-- 2. The container for the iframe -->
-    <div class="border rounded p-4 text-center bg-light mt-2">
-        {% if resource.file %}
-            <!-- 3. The iframe itself, with an ID and the allowfullscreen attribute -->
-            <iframe 
-                id="pdf-iframe"
-                src="{{ resource.file.url }}" 
-                width="100%" 
-                height="500px" 
-                allowfullscreen>
-            </iframe>
-            <p class="mt-2">
-                <strong>{{ resource.file.name }}</strong>
-            </p>
-        {% else %}
-            <!-- Fallback content -->
-            <i class="bi bi-file-earmark-text display-1 text-muted mb-3"></i>
-            <p class="mb-2"><strong>File not available</strong></p>
-        {% endif %}
-    </div>
-</div>
                     <script>
-                        // Fullscreen functionality
-                        document.getElementById('fullscreen-btn').addEventListener('click', function() {
-                            const iframe = document.getElementById('pdf-iframe');
-                            if (iframe.requestFullscreen) {
-                                iframe.requestFullscreen();
-                            } else if (iframe.mozRequestFullScreen) { // Firefox
-                                iframe.mozRequestFullScreen();
-                            } else if (iframe.webkitRequestFullscreen) { // Chrome, Safari and Opera
-                                iframe.webkitRequestFullscreen();
-                            } else if (iframe.msRequestFullscreen) { // IE/Edge
-                                iframe.msRequestFullscreen();
-                            }
-                        });
+                        // Fullscreen functionality (only when a preview iframe exists)
+                        const fullscreenBtn = document.getElementById('fullscreen-btn');
+                        if (fullscreenBtn) {
+                            fullscreenBtn.addEventListener('click', function () {
+                                const iframe = document.getElementById('pdf-iframe');
+                                if (!iframe) return;
+                                if (iframe.requestFullscreen) {
+                                    iframe.requestFullscreen();
+                                } else if (iframe.mozRequestFullScreen) { // Firefox
+                                    iframe.mozRequestFullScreen();
+                                } else if (iframe.webkitRequestFullscreen) { // Chrome, Safari and Opera
+                                    iframe.webkitRequestFullscreen();
+                                } else if (iframe.msRequestFullscreen) { // IE/Edge
+                                    iframe.msRequestFullscreen();
+                                }
+                            });
+                        }
                     </script>
                     
                     <!-- Download Button -->

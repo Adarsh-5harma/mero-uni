@@ -17,7 +17,8 @@
 
 ## Known limitations
 
-- Only resources 34-38 are indexed in the vector store; most media files are orphans not linked to Resource rows, so the assistant can only answer from the indexed documents.
+- Only resources 34-39 are indexed in the vector store; most media files are orphans not linked to Resource rows, so the assistant can only answer from the indexed documents.
+- Large PDFs may not finish indexing during upload (the signal's 120 s request timeout); use `python manage.py ingest_resources --resource-id <id>` to backfill.
 - OCR for scanned PDFs is not implemented.
 - Rate limiting uses LocMemCache (per worker) unless a shared cache (Redis) is configured.
 

@@ -78,7 +78,7 @@ class LoginTests(TestCase):
     def test_authenticated_user_is_redirected_from_login(self):
         self.client.force_login(self.user)
 
-        self.assertRedirects(self.client.get(reverse('login')), reverse('profile'))
+        self.assertRedirects(self.client.get(reverse('login')), reverse('home'))
 
     def test_lockout_after_repeated_failures(self):
         for _ in range(5):
@@ -171,7 +171,7 @@ class SignupTests(TestCase):
         user = User.objects.create_user(username='existing', password=self.password)
         self.client.force_login(user)
 
-        self.assertRedirects(self.client.get(reverse('signup')), reverse('profile'))
+        self.assertRedirects(self.client.get(reverse('signup')), reverse('home'))
 
 
 class UserRoleTests(TestCase):

@@ -111,6 +111,61 @@ class ResourceWorkflowTests(TestCase):
         resource.refresh_from_db()
         self.assertEqual(resource.download_count, 1)
 
+    def test_download_serves_as_attachment(self):
+        resource = self.make_resource()
+
+        response = self.client.get(reverse('download_resource', args=[resource.pk]))
+
+        self.assertTrue(response['Content-Disposition'].startswith('attachment'))
+        list(response.streaming_content)
+
+    def test_preview_serves_pdf_inline(self):
+        resource = self.make_resource()
+
+        response = self.client.get(reverse('preview_resource', args=[resource.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response['Content-Disposition'].startswith('inline'))
+        list(response.streaming_content)
+
+    def test_preview_allows_same_origin_framing(self):
+        resource = self.make_resource()
+
+        response = self.client.get(reverse('preview_resource', args=[resource.pk]))
+
+        self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')
+        list(response.streaming_content)
+
+    def test_pages_allow_same_origin_framing(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')
+
+    def test_preview_hides_pending_resources(self):
+        resource = self.make_resource(status=Resource.Status.PENDING)
+
+        response = self.client.get(reverse('preview_resource', args=[resource.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_preview_rejects_non_previewable_types(self):
+        resource = self.make_resource()
+        resource.file = SimpleUploadedFile('notes.docx', b'docx test')
+        resource.save(update_fields=['file'])
+
+        response = self.client.get(reverse('preview_resource', args=[resource.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_resource_detail_embeds_inline_preview(self):
+        resource = self.make_resource()
+
+        response = self.client.get(reverse('resource_detail', args=[resource.pk]))
+
+        self.assertContains(response, reverse('preview_resource', args=[resource.pk]))
+        self.assertContains(response, '<iframe')
+
     def test_profile_and_submission_pages_render_when_logged_in(self):
         self.client.login(username='student', password='strong-pass-123')
         self.assertEqual(self.client.get(reverse('profile')).status_code, 200)
@@ -749,6 +804,97 @@ class CheckIngestionCommandTests(TestCase):
 
         with self.assertRaises(CommandError):
             call_command('check_ingestion', 38)
+
+
+class AboutPageTests(TestCase):
+    def test_about_lists_only_the_lead_developer(self):
+        response = self.client.get(reverse('about'))
+
+        self.assertContains(response, 'Adarsh Sharma')
+        self.assertContains(response, 'Mr_Ikigai')
+        self.assertNotContains(response, 'Reetika Khadka')
+        self.assertNotContains(response, 'Manas Rana')
+
+
+class IngestResourcesCommandTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='student', password='strong-pass-123')
+        self.program = Program.objects.create(
+            name='Ingest Program', code='ING-PROG', institute='IT',
+        )
+        self.semester = Semester.objects.create(
+            number=1, name='Semester 1', program=self.program,
+        )
+        self.subject = Subject.objects.create(
+            name='Programming', code='ING101', semester=self.semester,
+        )
+        self.resource_type = ResourceType.objects.create(name='Notes', slug='notes')
+        self.resource = Resource.objects.create(
+            title='Indexed notes', subject=self.subject, resource_type=self.resource_type,
+            uploaded_by=self.user, file=SimpleUploadedFile('notes.pdf', b'%PDF test'),
+        )
+
+    @patch('resources.management.commands.ingest_resources.requests.post')
+    @patch('resources.management.commands.ingest_resources.requests.get')
+    def test_ingests_resource_without_chunks(self, get, post):
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {'resource_id': self.resource.pk, 'chunks': 0}
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {
+            'status': 'ingested', 'resource_id': self.resource.pk, 'chunks': 5,
+        }
+        out = StringIO()
+
+        call_command('ingest_resources', '--resource-id', str(self.resource.pk), stdout=out)
+
+        self.assertIn('5 chunks indexed', out.getvalue())
+        self.assertTrue(post.call_args.args[0].endswith('/ingest'))
+        self.assertEqual(post.call_args.kwargs['data']['resource_id'], self.resource.pk)
+
+    @patch('resources.management.commands.ingest_resources.requests.post')
+    @patch('resources.management.commands.ingest_resources.requests.get')
+    def test_skips_resource_already_indexed(self, get, post):
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {'resource_id': self.resource.pk, 'chunks': 13}
+
+        call_command('ingest_resources', '--resource-id', str(self.resource.pk))
+
+        post.assert_not_called()
+
+    @patch('resources.management.commands.ingest_resources.requests.post')
+    @patch('resources.management.commands.ingest_resources.requests.get')
+    def test_force_reingests_indexed_resource(self, get, post):
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {'resource_id': self.resource.pk, 'chunks': 13}
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'chunks': 14}
+
+        call_command(
+            'ingest_resources', '--resource-id', str(self.resource.pk), '--force',
+        )
+
+        post.assert_called_once()
+
+    @patch(
+        'resources.management.commands.ingest_resources.requests.get',
+        side_effect=requests.exceptions.ConnectionError,
+    )
+    def test_fails_cleanly_when_ai_service_is_down(self, get):
+        with self.assertRaises(CommandError):
+            call_command('ingest_resources', '--resource-id', str(self.resource.pk))
+
+    @patch('resources.management.commands.ingest_resources.requests.post')
+    @patch('resources.management.commands.ingest_resources.requests.get')
+    def test_reports_ingestion_errors(self, get, post):
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = {'resource_id': self.resource.pk, 'chunks': 0}
+        post.return_value.status_code = 400
+        post.return_value.text = 'No readable text found.'
+        out = StringIO()
+
+        call_command('ingest_resources', '--resource-id', str(self.resource.pk), stdout=out)
+
+        self.assertIn('1 failed', out.getvalue())
 
 
 class ResourceTypeFilterTests(TestCase):

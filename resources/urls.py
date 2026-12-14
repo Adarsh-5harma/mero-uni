@@ -10,6 +10,7 @@ urlpatterns = [
     path('resource/<int:pk>/', views.resource_detail, name='resource_detail'),
     path('resource/<int:pk>/assistant/', views.resource_assistant, name='resource_assistant'),
     path('download/<int:pk>/', views.download_resource, name='download_resource'),
+    path('resource/<int:pk>/preview/', views.preview_resource, name='preview_resource'),
     path('search/', views.search_resources, name='search_resources'),
     path('chat/', views.chat, name='chat'),
     path('chat/api/', views.chat_api, name='chat_api'),

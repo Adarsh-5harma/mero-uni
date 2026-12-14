@@ -64,7 +64,7 @@ def _unique_username(email):
 
 def signup_view(request):
     if request.user.is_authenticated:
-        return redirect('profile')
+        return redirect('home')
 
     if request.method == 'POST':
         form = SignUpForm(request.POST)
@@ -83,7 +83,7 @@ def signup_view(request):
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect('profile')
+        return redirect('home')
 
     next_url = request.POST.get('next') or request.GET.get('next') or ''
     form = LoginForm(request, data=request.POST or None)

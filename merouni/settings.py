@@ -127,7 +127,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Security headers (always on)
-X_FRAME_OPTIONS = 'DENY'
+X_FRAME_OPTIONS = 'SAMEORIGIN'   # our own pages may frame previews; other sites may not
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # HTTPS-only hardening for production. Skipped while running tests, since

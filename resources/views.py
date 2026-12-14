@@ -155,6 +155,9 @@ def resource_detail(request, pk):
         'resource': resource,
         'is_bookmarked': is_bookmarked,
         'related_resources': related_resources,
+        'previewable': bool(resource.file) and os.path.splitext(
+            resource.file.name
+        )[1].lower() in PREVIEWABLE_EXTENSIONS,
     }
     return render(request, 'resources/resource_detail.html', context)
 
@@ -170,6 +173,33 @@ def download_resource(request, pk):
         return FileResponse(open(file_path, 'rb'), as_attachment=True, filename=os.path.basename(file_path))
     else:
         raise Http404("File not found")
+
+
+# Only these types are safe (and useful) to render inline in the browser.
+PREVIEWABLE_EXTENSIONS = {
+    '.pdf': 'application/pdf',
+    '.txt': 'text/plain',
+}
+
+
+def preview_resource(request, pk):
+    """Serve a resource file inline so it can be previewed in an iframe."""
+    resource = get_object_or_404(visible_resources(), pk=pk)
+    if not resource.file:
+        raise Http404("File not found")
+
+    extension = os.path.splitext(resource.file.name)[1].lower()
+    content_type = PREVIEWABLE_EXTENSIONS.get(extension)
+    if not content_type:
+        raise Http404("Preview is not available for this file type")
+
+    file_path = resource.file.path
+    if not os.path.exists(file_path):
+        raise Http404("File not found")
+
+    response = FileResponse(open(file_path, 'rb'), content_type=content_type)
+    response['Content-Disposition'] = f'inline; filename="{os.path.basename(file_path)}"'
+    return response
 
 from .services import search_ai_service, ask_ai_service
 
