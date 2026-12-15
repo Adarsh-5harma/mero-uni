@@ -36,11 +36,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
 
-    # Third-party (uncomment when ready)
-    # 'cloudinary_storage',
-    # 'cloudinary',
-    # 'admin_honeypot',
-
     # Your apps
     'accounts',
     'resources',
@@ -109,7 +104,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # Internationalization
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'Asia/Kathmandu'      # Nepal time — better for your users!
+TIME_ZONE = 'Asia/Kathmandu'  
 USE_I18N = True
 USE_TZ = True
 

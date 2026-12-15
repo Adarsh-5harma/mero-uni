@@ -219,14 +219,14 @@ def search_resources(request):
     if query:
         # 1. Get semantic results from FastAPI
         ai_results = search_ai_service(query)
-        
-        # 2. Extract the resource IDs from the AI results
-        resource_ids = [res['resource_id'] for res in ai_results]
-        
+
+        # 2. Extract unique resource IDs, preserving the AI's ranking order
+        #    (several chunks can come from the same resource).
+        resource_ids = list(dict.fromkeys(res['resource_id'] for res in ai_results))
+
         # 3. Fetch those specific resources from the database
-        # We use 'in' to get them, but we want to keep the AI's ranking order!
         resources = Resource.objects.filter(pk__in=resource_ids, is_active=True, status='approved')
-        
+
         # Re-sort them to match the AI's ranking
         resource_dict = {res.pk: res for res in resources}
         ranked_resources = [resource_dict[rid] for rid in resource_ids if rid in resource_dict]

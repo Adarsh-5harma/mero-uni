@@ -213,6 +213,81 @@ def test_remove_resource_deletes_chunks(monkeypatch):
     assert fake.deleted == [{"resource_id": 9}]
 
 
+# ---------------------------------------------------------------- OCR fallback
+
+
+def make_blank_pdf(tmp_path, name='blank.pdf'):
+    pdf_path = tmp_path / name
+    doc = pymupdf.open()
+    doc.new_page()
+    doc.save(str(pdf_path))
+    doc.close()
+    return pdf_path
+
+
+def test_ocr_fallback_used_when_page_has_no_text(tmp_path, monkeypatch):
+    pdf_path = make_blank_pdf(tmp_path)
+    fake = FakeCollection()
+    monkeypatch.setattr(vector_store, "get_collection", lambda: fake)
+    monkeypatch.setattr(
+        vector_store.pytesseract, "image_to_string",
+        lambda image: "Scanned page text about data structures and algorithms.",
+    )
+
+    chunk_count = vector_store.ingest_pdf_to_vector_store(str(pdf_path), resource_id=11)
+
+    assert chunk_count == 1
+    assert fake.added[0]["documents"][0].endswith(
+        "Scanned page text about data structures and algorithms."
+    )
+
+
+def test_ocr_not_used_for_digital_pages(tmp_path, monkeypatch):
+    pdf_path = tmp_path / "digital.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_textbox(
+        page.rect,
+        "Digital text that is long enough to skip OCR. " * 5,
+        fontsize=10,
+    )
+    doc.save(str(pdf_path))
+    doc.close()
+
+    fake = FakeCollection()
+    monkeypatch.setattr(vector_store, "get_collection", lambda: fake)
+
+    def boom(image):
+        raise AssertionError("OCR must not run for pages with a text layer")
+
+    monkeypatch.setattr(vector_store.pytesseract, "image_to_string", boom)
+
+    assert vector_store.ingest_pdf_to_vector_store(str(pdf_path), resource_id=12) > 0
+
+
+def test_ocr_page_skipped_when_ocr_text_is_short(tmp_path, monkeypatch):
+    pdf_path = make_blank_pdf(tmp_path)
+    fake = FakeCollection()
+    monkeypatch.setattr(vector_store, "get_collection", lambda: fake)
+    monkeypatch.setattr(vector_store.pytesseract, "image_to_string", lambda image: "tiny")
+
+    assert vector_store.ingest_pdf_to_vector_store(str(pdf_path), resource_id=13) == 0
+    assert fake.added == []
+
+
+def test_ocr_failure_does_not_break_ingestion(tmp_path, monkeypatch):
+    pdf_path = make_blank_pdf(tmp_path)
+    fake = FakeCollection()
+    monkeypatch.setattr(vector_store, "get_collection", lambda: fake)
+
+    def no_tesseract(image):
+        raise RuntimeError("tesseract is not installed")
+
+    monkeypatch.setattr(vector_store.pytesseract, "image_to_string", no_tesseract)
+
+    assert vector_store.ingest_pdf_to_vector_store(str(pdf_path), resource_id=14) == 0
+
+
 def test_count_resource_chunks(monkeypatch):
     fake = FakeCollection()
     monkeypatch.setattr(vector_store, "get_collection", lambda: fake)

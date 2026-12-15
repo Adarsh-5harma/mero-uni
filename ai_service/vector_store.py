@@ -3,12 +3,16 @@ import re
 
 import chromadb
 import pymupdf
+import pytesseract
+from PIL import Image
 
 CHROMA_PATH = os.environ.get("CHROMA_PATH", "./chroma_db")
 COLLECTION_NAME = "merouni_docs"
 CHUNK_SIZE = 500  # characters per chunk
 CHUNK_OVERLAP = 50
 MIN_CHUNK_CHARS = 20
+OCR_MIN_CHARS = 50  # pages with less text than this are treated as scanned
+OCR_DPI = 200
 
 _client = None
 _collection = None
@@ -141,9 +145,36 @@ def build_chunks(pages, resource_id, metadata=None, chunk_size=CHUNK_SIZE, chunk
     return chunks, metadatas, ids
 
 
+def _ocr_page(page, page_num):
+    """Render a page to an image and OCR it. Returns "" when OCR is unavailable."""
+    try:
+        pixmap = page.get_pixmap(dpi=OCR_DPI)
+        image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+        return pytesseract.image_to_string(image)
+    except Exception as exc:
+        print(f"⚠️ OCR failed for page {page_num}: {exc}")
+        return ""
+
+
+def _page_text(page, page_num):
+    """Extract page text, falling back to OCR for scanned/image pages."""
+    text = page.get_text()
+    if len(text.strip()) >= OCR_MIN_CHARS:
+        return text
+
+    print(f"📷 OCR fallback triggered for page {page_num}")
+    ocr_text = _ocr_page(page, page_num)
+    if len(ocr_text.strip()) < OCR_MIN_CHARS:
+        print(f"⚠️ OCR produced no usable text for page {page_num}; skipping it.")
+        return ""
+    return ocr_text
+
+
 def ingest_pdf_to_vector_store(file_path: str, resource_id: int, metadata: dict = None) -> int:
     """
     Reads a PDF, chunks it, and saves the chunks to ChromaDB.
+
+    Pages without a text layer are OCR'd when Tesseract is available.
 
     Re-ingesting the same resource replaces its previous chunks, so the
     operation is idempotent and stays consistent if the PDF changes.
@@ -159,7 +190,10 @@ def ingest_pdf_to_vector_store(file_path: str, resource_id: int, metadata: dict 
     print(f"Ingesting {file_path} into Vector DB...")
     doc = pymupdf.open(file_path)
     try:
-        pages = [(page_num + 1, page.get_text()) for page_num, page in enumerate(doc)]
+        pages = [
+            (page_num + 1, _page_text(page, page_num + 1))
+            for page_num, page in enumerate(doc)
+        ]
     finally:
         doc.close()
 

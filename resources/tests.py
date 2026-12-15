@@ -166,6 +166,29 @@ class ResourceWorkflowTests(TestCase):
         self.assertContains(response, reverse('preview_resource', args=[resource.pk]))
         self.assertContains(response, '<iframe')
 
+    @patch('resources.views.search_ai_service')
+    def test_search_results_are_deduplicated_by_resource(self, search):
+        first = self.make_resource()
+        second = Resource.objects.create(
+            title='Second Notes', subject=self.subject, resource_type=self.resource_type,
+            uploaded_by=self.user, file=SimpleUploadedFile('second.pdf', b'%PDF test'),
+        )
+        # Several chunks from the same resource, interleaved with another.
+        search.return_value = [
+            {'resource_id': first.pk, 'text': 'chunk 1'},
+            {'resource_id': first.pk, 'text': 'chunk 2'},
+            {'resource_id': second.pk, 'text': 'chunk 3'},
+            {'resource_id': first.pk, 'text': 'chunk 4'},
+        ]
+
+        response = self.client.get(reverse('search_resources'), {'q': 'notes'})
+
+        self.assertContains(response, first.title, count=1)
+        self.assertContains(response, second.title, count=1)
+        html = response.content.decode()
+        # Best match keeps its position: the first-ranked resource is listed first.
+        self.assertLess(html.index(first.title), html.index(second.title))
+
     def test_profile_and_submission_pages_render_when_logged_in(self):
         self.client.login(username='student', password='strong-pass-123')
         self.assertEqual(self.client.get(reverse('profile')).status_code, 200)
